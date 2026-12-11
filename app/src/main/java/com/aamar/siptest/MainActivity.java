@@ -3,6 +3,8 @@ package com.aamar.siptest;
 import android.Manifest;
 import android.app.Activity;
 import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.provider.ContactsContract;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
@@ -21,6 +23,8 @@ public class MainActivity extends Activity {
     private boolean callRecording = false;
     private String pendingRecordingPath = null;
     private Button recordButton;
+    private LinearLayout dialCard, contactCard, contactList;
+    private Button dialTab, contactTab;
     private ProxyConfig proxyConfig;
     private volatile boolean registered = false;
     private boolean speakerEnabled = false;
@@ -298,6 +302,20 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
         ap.topMargin = 16;
         root.addView(account, ap);
+
+        LinearLayout mainTabs = new LinearLayout(this);
+        mainTabs.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams mtp = new LinearLayout.LayoutParams(-1, -2);
+        mtp.topMargin = 14;
+        root.addView(mainTabs, mtp);
+        dialTab = actionButton("Dial");
+        contactTab = actionButton("Contact");
+        mainTabs.addView(dialTab, new LinearLayout.LayoutParams(0, 48, 1));
+        LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(0, 48, 1);
+        ctp.leftMargin = 8;
+        mainTabs.addView(contactTab, ctp);
+        dialTab.setOnClickListener(v -> showMainTab(true));
+        contactTab.setOnClickListener(v -> showMainTab(false));
         account.addView(label("CONNECTED ACCOUNT", 12, Color.GRAY, true));
         TextView userLine = label(sipUsername, 21, navy, true);
         LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
@@ -305,7 +323,7 @@ public class MainActivity extends Activity {
         account.addView(userLine, ulp);
         account.addView(label(sipDomain + "  •  SIP over UDP", 13, Color.DKGRAY, false));
 
-        LinearLayout dialCard = column();
+        dialCard = column();
         dialCard.setPadding(18, 20, 18, 18);
         dialCard.setBackground(rounded(Color.WHITE, Color.rgb(220, 226, 250), 20));
         LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
@@ -322,6 +340,58 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, 58);
         tp.topMargin = 14;
         dialCard.addView(target, tp);
+
+        LinearLayout dialModes = new LinearLayout(this);
+        dialModes.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams dmp = new LinearLayout.LayoutParams(-1, -2);
+        dmp.topMargin = 10;
+        dialCard.addView(dialModes, dmp);
+        Button recentMode = actionButton("Recent");
+        Button keypadMode = actionButton("Keypad");
+        dialModes.addView(recentMode, new LinearLayout.LayoutParams(0, 44, 1));
+        LinearLayout.LayoutParams kmp = new LinearLayout.LayoutParams(0, 44, 1);
+        kmp.leftMargin = 7;
+        dialModes.addView(keypadMode, kmp);
+
+        LinearLayout recentPanel = column();
+        recentPanel.setPadding(10, 8, 10, 8);
+        dialCard.addView(recentPanel);
+        LinearLayout keypadPanel = column();
+        keypadPanel.setVisibility(View.GONE);
+        dialCard.addView(keypadPanel);
+        String[][] keys = {{"1","2","3"},{"4","5","6"},{"7","8","9"},{"*","0","#"}};
+        for (String[] keyRow : keys) {
+            LinearLayout rowKeys = new LinearLayout(this);
+            rowKeys.setOrientation(LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams rkp = new LinearLayout.LayoutParams(-1, -2);
+            rkp.topMargin = 5;
+            keypadPanel.addView(rowKeys, rkp);
+            for (String key : keyRow) {
+                Button kb = actionButton(key);
+                rowKeys.addView(kb, new LinearLayout.LayoutParams(0, 48, 1));
+                kb.setOnClickListener(v -> target.append(key));
+            }
+        }
+        recentMode.setOnClickListener(v -> {
+            recentPanel.setVisibility(View.VISIBLE);
+            keypadPanel.setVisibility(View.GONE);
+            recentPanel.removeAllViews();
+            recentPanel.addView(label("Recent calls", 15, navy, true));
+            CallLog[] logs = core != null ? core.getCallLogs() : new CallLog[0];
+            if (logs == null || logs.length == 0) {
+                recentPanel.addView(label("No recent calls yet.", 13, Color.GRAY, false));
+            } else {
+                for (CallLog item : logs) {
+                    TextView entry = label(item.toStr(), 13, navy, false);
+                    entry.setPadding(4, 10, 4, 10);
+                    recentPanel.addView(entry);
+                }
+            }
+        });
+        keypadMode.setOnClickListener(v -> {
+            recentPanel.setVisibility(View.GONE);
+            keypadPanel.setVisibility(View.VISIBLE);
+        });
 
         Button call = primaryButton("☎   CALL");
         LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(-1, 54);
@@ -364,6 +434,31 @@ public class MainActivity extends Activity {
         });
         recordButton.setOnClickListener(v -> toggleRecording());
 
+        contactCard = column();
+        contactCard.setPadding(18, 20, 18, 18);
+        contactCard.setBackground(rounded(Color.WHITE, Color.rgb(220, 226, 250), 20));
+        contactCard.setVisibility(View.GONE);
+        LinearLayout.LayoutParams ccp = new LinearLayout.LayoutParams(-1, -2);
+        ccp.topMargin = 16;
+        root.addView(contactCard, ccp);
+        contactCard.addView(label("Phone contacts", 18, navy, true));
+        Button importContacts = primaryButton("Import from phone");
+        LinearLayout.LayoutParams icp = new LinearLayout.LayoutParams(-1, 50);
+        icp.topMargin = 12;
+        contactCard.addView(importContacts, icp);
+        contactList = column();
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-1, -2);
+        clp.topMargin = 10;
+        contactCard.addView(contactList, clp);
+        importContacts.setOnClickListener(v -> {
+            if (checkSelfPermission(Manifest.permission.READ_CONTACTS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 20);
+            } else {
+                loadPhoneContacts();
+            }
+        });
+        contactList.addView(label("Tap Import from phone to load saved contacts.", 13, Color.GRAY, false));
+
         status = label("●  Connected and ready", 14, Color.rgb(17, 105, 42), true);
         status.setGravity(Gravity.CENTER);
         status.setPadding(12, 14, 12, 14);
@@ -386,6 +481,65 @@ public class MainActivity extends Activity {
             buildLoginUi();
             showStatus("Disconnected. Sign in to connect again.", false);
         });
+    }
+
+    private void showMainTab(boolean showDial) {
+        if (dialCard != null) dialCard.setVisibility(showDial ? View.VISIBLE : View.GONE);
+        if (contactCard != null) contactCard.setVisibility(showDial ? View.GONE : View.VISIBLE);
+        if (dialTab != null) dialTab.setText(showDial ? "● Dial" : "Dial");
+        if (contactTab != null) contactTab.setText(showDial ? "Contact" : "● Contact");
+        if (!showDial && checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            loadPhoneContacts();
+        }
+    }
+
+    private void loadPhoneContacts() {
+        if (contactList == null) return;
+        contactList.removeAllViews();
+        Cursor cursor = null;
+        try {
+            cursor = getContentResolver().query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                new String[]{ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME, ContactsContract.CommonDataKinds.Phone.NUMBER},
+                null, null, ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME + " ASC");
+            if (cursor == null || cursor.getCount() == 0) {
+                contactList.addView(label("No phone contacts found.", 13, Color.GRAY, false));
+                return;
+            }
+            while (cursor.moveToNext()) {
+                String name = cursor.getString(0);
+                String number = cursor.getString(1);
+                LinearLayout item = new LinearLayout(this);
+                item.setGravity(Gravity.CENTER_VERTICAL);
+                item.setPadding(0, 9, 0, 9);
+                item.setOrientation(LinearLayout.HORIZONTAL);
+                LinearLayout info = column();
+                info.addView(label(name == null ? "Unknown contact" : name, 14, navy, true));
+                info.addView(label(number == null ? "" : number, 12, Color.GRAY, false));
+                item.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+                Button use = actionButton("Dial");
+                item.addView(use, new LinearLayout.LayoutParams(-2, 42));
+                use.setOnClickListener(v -> {
+                    target.setText(number == null ? "" : number);
+                    showMainTab(true);
+                });
+                contactList.addView(item);
+                View line = new View(this);
+                line.setBackgroundColor(Color.rgb(232, 235, 245));
+                contactList.addView(line, new LinearLayout.LayoutParams(-1, 1));
+            }
+        } catch (Exception e) {
+            contactList.addView(label("Could not read contacts: " + e.getMessage(), 12, Color.RED, false));
+        } finally {
+            if (cursor != null) cursor.close();
+        }
+    }
+
+    @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == 20 && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            loadPhoneContacts();
+        }
     }
 
     private void placeCall() {
