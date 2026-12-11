@@ -36,6 +36,9 @@ public class MainActivity extends Activity {
     private TextView status, log;
     private Core core;
     private Call activeCall;
+    private Call currentCall;
+    private Button answerButton;
+    private TextView accountState;
     private boolean callRecording = false;
     private String pendingRecordingPath = null;
     private Button recordButton;
@@ -378,6 +381,7 @@ public class MainActivity extends Activity {
         cancelRegTimeout();
         try { if (core != null) { core.stop(); core = null; } } catch (Exception ignored) {}
         activeCall = null;
+        currentCall = null;
         callRecording = false;
         buildLoginUi();
         setStatus(note, INFO);
@@ -399,6 +403,10 @@ public class MainActivity extends Activity {
                 @Override public void onRegistrationStateChanged(Core c, ProxyConfig cfg,
                         RegistrationState state, String message) {
                     registered = state == RegistrationState.Ok;
+                    runOnUiThread(() -> {
+                        if (accountState != null) accountState.setText(sipUsername
+                                + (state == RegistrationState.Ok ? "  •  connected" : "  •  not connected"));
+                    });
                     if (state == RegistrationState.Ok) {
                         cancelRegTimeout();
                         runOnUiThread(() -> {
@@ -420,7 +428,22 @@ public class MainActivity extends Activity {
                 }
 
                 @Override public void onCallStateChanged(Core c, Call call, Call.State state, String message) {
-                    if (state == Call.State.StreamsRunning) {
+                    if (currentCall != null && call != currentCall) {
+                        if (state == Call.State.IncomingReceived) call.decline(Reason.Busy);
+                        return;
+                    }
+                    boolean over = state == Call.State.End || state == Call.State.Error || state == Call.State.Released;
+                    if (!over) currentCall = call;
+                    boolean ringing = state == Call.State.IncomingReceived || state == Call.State.IncomingEarlyMedia;
+                    runOnUiThread(() -> {
+                        if (answerButton != null) answerButton.setVisibility(ringing ? View.VISIBLE : View.GONE);
+                    });
+                    if (ringing) {
+                        String from = call.getRemoteAddress().getUsername();
+                        String name = nameFor(from);
+                        updateCallPanel(true, "Incoming call: " + (name != null ? name : from));
+                        setStatus("Incoming call", INFO);
+                    } else if (state == Call.State.StreamsRunning) {
                         activeCall = call;
                         updateCallPanel(true, "On call");
                         showStatus("Call connected. Mute, speaker and recording are available.", true);
@@ -428,6 +451,8 @@ public class MainActivity extends Activity {
                         if (callRecording) { try { call.stopRecording(); } catch (Exception ignored) {} }
                         callRecording = false;
                         activeCall = null;
+                        currentCall = null;
+                        pendingRecordingPath = null;
                         updateCallPanel(false, null);
                         showStatus("Call " + state + ": " + message, false);
                     } else {
@@ -453,6 +478,7 @@ public class MainActivity extends Activity {
             proxyConfig.setRegisterEnabled(true);
             core.addProxyConfig(proxyConfig);
             core.setDefaultProxyConfig(proxyConfig);
+            core.setEchoCancellationEnabled(true);
             core.start();
             startRegTimeout();
             setStatus("Registration request sent. Waiting for server...", INFO);
@@ -479,7 +505,8 @@ public class MainActivity extends Activity {
         root.addView(top, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout who = column();
         who.addView(label("Aamar IP", 20, Color.WHITE, true));
-        who.addView(label(sipUsername + "  •  connected", 12, muted, false));
+        accountState = label(sipUsername + "  •  connected", 12, muted, false);
+        who.addView(accountState);
         top.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
         Button out = new Button(this);
         out.setText("Log out");
@@ -521,6 +548,14 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams crp = new LinearLayout.LayoutParams(-1, -2);
         crp.topMargin = dp(8);
         callPanel.addView(callRow, crp);
+        answerButton = actionButton("Answer");
+        answerButton.setBackground(rounded(Color.rgb(22, 168, 117), 0, 16));
+        answerButton.setTextColor(Color.WHITE);
+        answerButton.setVisibility(View.GONE);
+        answerButton.setOnClickListener(v -> answerCall());
+        LinearLayout.LayoutParams anp = new LinearLayout.LayoutParams(-1, dp(52));
+        anp.topMargin = dp(8);
+        callPanel.addView(answerButton, anp);
         Button mute = actionButton("Mute");
         Button audio = actionButton("Loudspeaker");
         recordButton = actionButton("Start Recording");
@@ -655,6 +690,7 @@ public class MainActivity extends Activity {
         scroll.setFillViewport(true);
         LinearLayout col = column();
         col.setPadding(dp(18), dp(4), dp(18), dp(12));
+        col.setGravity(Gravity.BOTTOM);
         scroll.addView(col, new FrameLayout.LayoutParams(-1, -2));
 
         suggestBox = column();
@@ -665,7 +701,9 @@ public class MainActivity extends Activity {
         target.setTextSize(30);
         target.setGravity(Gravity.CENTER);
         target.setTextColor(Color.WHITE);
-        target.setHint("Enter number");
+        android.text.SpannableString hint = new android.text.SpannableString("Enter number");
+        hint.setSpan(new android.text.style.RelativeSizeSpan(0.6f), 0, hint.length(), 0);
+        target.setHint(hint);
         target.setHintTextColor(muted);
         target.setInputType(InputType.TYPE_CLASS_PHONE);
         target.setShowSoftInputOnFocus(false);   // use the on-screen keypad
@@ -683,7 +721,7 @@ public class MainActivity extends Activity {
         for (int r = 0; r < 4; r++) {
             LinearLayout rowKeys = new LinearLayout(this);
             rowKeys.setOrientation(LinearLayout.HORIZONTAL);
-            LinearLayout.LayoutParams rkp = new LinearLayout.LayoutParams(-1, dp(66));
+            LinearLayout.LayoutParams rkp = new LinearLayout.LayoutParams(-1, dp(76));
             rkp.topMargin = dp(6);
             col.addView(rowKeys, rkp);
             for (int c = 0; c < 3; c++) {
@@ -691,7 +729,7 @@ public class MainActivity extends Activity {
                 LinearLayout.LayoutParams kp = new LinearLayout.LayoutParams(0, -1, 1);
                 kp.leftMargin = dp(4);
                 kp.rightMargin = dp(4);
-                rowKeys.addView(keyView(k[0], k[1]), kp);
+                rowKeys.addView(centered(keyView(k[0], k[1]), 72), kp);
             }
         }
 
@@ -719,7 +757,7 @@ public class MainActivity extends Activity {
                 showStatus("Could not paste: " + e.getMessage(), false);
             }
         });
-        Button call = circleButton("☎", true, 72);
+        Button call = circleButton("☎\uFE0E", true, 72);
         call.setTextSize(26);
         call.setOnClickListener(v -> placeCall());
         Button back = circleButton("⌫", false, 60);
@@ -763,11 +801,19 @@ public class MainActivity extends Activity {
     private View keyView(String digit, String letters) {
         LinearLayout k = column();
         k.setGravity(Gravity.CENTER);
-        k.setBackground(rounded(surface, 0, 18));
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(surface);
+        k.setBackground(circle);
         k.setClickable(true);
-        k.addView(label(digit, 26, Color.WHITE, false));
-        TextView l = label(letters.isEmpty() ? " " : letters, 10, muted, false);
-        k.addView(l);
+        TextView d = label(digit, 28, Color.WHITE, false);
+        d.setIncludeFontPadding(false);
+        k.addView(d, new LinearLayout.LayoutParams(-2, -2));
+        if (!letters.isEmpty()) {
+            TextView l = label(letters, 10, muted, true);
+            l.setLetterSpacing(0.12f);
+            k.addView(l, new LinearLayout.LayoutParams(-2, -2));
+        }
         k.setOnClickListener(v -> target.append(digit));
         if (digit.equals("0")) {
             k.setOnLongClickListener(v -> { target.append("+"); return true; });
@@ -1022,7 +1068,11 @@ public class MainActivity extends Activity {
                 showStatus("Connect your SIP account before calling.", false);
                 return;
             }
-            String number = target.getText().toString().trim();
+            if (currentCall != null) {
+                showStatus("A call is already in progress.", false);
+                return;
+            }
+            String number = target.getText().toString().replaceAll("[^0-9+*#]", "");
             if (number.isEmpty()) {
                 showStatus("Enter the destination phone number.", false);
                 return;
@@ -1037,18 +1087,40 @@ public class MainActivity extends Activity {
                 showStatus("Could not prepare call settings.", false);
                 return;
             }
-            java.io.File recDir = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC), "AamarIP");
-            if (!recDir.exists() && !recDir.mkdirs()) {
-                showStatus("Could not prepare the recording folder.", false);
-                return;
-            }
-            String recStamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date());
-            pendingRecordingPath = new java.io.File(recDir, "AamarIP_" + recStamp + ".wav").getAbsolutePath();
-            params.setRecordFile(pendingRecordingPath);
+            pendingRecordingPath = newRecordingPath();
+            if (pendingRecordingPath != null) params.setRecordFile(pendingRecordingPath);
             core.inviteAddressWithParams(destination, params);
             showStatus("Calling " + number + "...", true);
         } catch (Exception e) {
             showStatus("Call error: " + e.getMessage(), false);
+        }
+    }
+
+    private String newRecordingPath() {
+        java.io.File dir = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC), "AamarIP");
+        if (!dir.exists() && !dir.mkdirs()) return null;
+        String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date());
+        return new java.io.File(dir, "AamarIP_" + stamp + ".wav").getAbsolutePath();
+    }
+
+    private void answerCall() {
+        if (core == null || currentCall == null) return;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 10);
+            return;
+        }
+        try {
+            CallParams params = core.createCallParams(currentCall);
+            if (params == null) {
+                showStatus("Could not answer the call.", false);
+                return;
+            }
+            pendingRecordingPath = newRecordingPath();
+            if (pendingRecordingPath != null) params.setRecordFile(pendingRecordingPath);
+            currentCall.acceptWithParams(params);
+            answerButton.setVisibility(View.GONE);
+        } catch (Exception e) {
+            showStatus("Could not answer: " + e.getMessage(), false);
         }
     }
 
@@ -1101,6 +1173,13 @@ public class MainActivity extends Activity {
             showStatus("Requested audio device is not available.", false);
         } catch (Exception e) {
             showStatus("Audio switch error: " + e.getMessage(), false);
+        }
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        if (dashboardShown && checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED) {
+            loadPhoneContacts();
         }
     }
 
