@@ -2,52 +2,58 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Aamar Calling | Preview</title>
+<meta name="theme-color" content="#17245f">
+<title>Aamar Calling</title>
 <style>
-:root{--navy:#101d55;--blue:#1769ee;--purple:#782cf2;--bg:#f1f4fc;--muted:#68738d}
-*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#edf3ff,#f8f5ff);font-family:Inter,Arial,sans-serif;color:var(--navy);min-height:100vh;display:grid;place-items:center;padding:22px}
-.phone{width:min(100%,420px);background:#fff;border-radius:30px;box-shadow:0 22px 65px #18295b25;overflow:hidden;border:1px solid #e5e9f5}
-.hero{padding:30px 24px 26px;text-align:center;color:#fff;background:linear-gradient(120deg,var(--blue),var(--purple))}
-.logo{font-size:40px}.hero h1{margin:8px 0 5px;font-size:29px}.hero p{margin:0;opacity:.9;font-size:14px}
-main{padding:24px}.card{border:1px solid #e5e9f5;border-radius:22px;padding:21px;box-shadow:0 7px 24px #1c2b5910}
-h2{font-size:21px;text-align:center;margin:0 0 6px}.sub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 18px}
-label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
-input{width:100%;height:49px;border:1px solid #d8dfef;border-radius:12px;padding:0 13px;font-size:15px;background:#f8faff;color:var(--navy);outline:none}
-input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1769ee18}
-button{border:0;border-radius:13px;height:51px;padding:0 16px;font-size:15px;font-weight:700;cursor:pointer}
-.primary{width:100%;margin-top:18px;color:#fff;background:linear-gradient(110deg,var(--blue),var(--purple))}
-.secondary{background:#f1f4fc;color:var(--navy);border:1px solid #e0e6f3}
-.status{margin-top:15px;padding:12px;border-radius:12px;background:#f0f8f2;color:#23733b;font-size:13px;text-align:center}
-.note{font-size:11px;color:var(--muted);text-align:center;line-height:1.5;margin:16px 3px 0}
-.hidden{display:none}.account{background:#f6f8ff;border:1px solid #e5e9f5;border-radius:16px;padding:15px;margin-bottom:16px}
-.eyebrow{font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:800}.account strong{display:block;font-size:20px;margin:6px 0}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
-.actions button{height:46px}.call{background:linear-gradient(110deg,var(--blue),var(--purple));color:#fff}
-.foot{text-align:center;color:var(--muted);font-size:11px;padding:0 20px 20px}
-</style></head>
-<body><div class="phone">
-<header class="hero"><div class="logo">☎</div><h1>Aamar Calling</h1><p>Connect · Call · Talk</p></header>
+:root{--ink:#17245f;--brand:#3158d8;--violet:#7045d8;--bg:#f4f6fc;--muted:#7b849f;--line:#e8ebf5;--white:#fff;--green:#159b68}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif}
+button,input{font:inherit}button{cursor:pointer}.app{width:min(100%,480px);min-height:100vh;margin:auto;background:#f8f9fd;position:relative;padding-bottom:88px;box-shadow:0 0 50px #15245c12}
+.top{padding:24px 20px 20px;color:#fff;background:linear-gradient(125deg,#17245f 0%,#3158d8 62%,#7045d8 100%);border-radius:0 0 28px 28px}
+.topline{display:flex;align-items:center;justify-content:space-between}.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px}.logo{width:40px;height:40px;border-radius:14px;background:#ffffff24;display:grid;place-items:center;font-size:22px}.profile{width:38px;height:38px;border-radius:50%;background:#ffffff25;display:grid;place-items:center;font-weight:800}
+.greet{margin:24px 0 4px;font-size:13px;color:#dce4ff}.top h1{margin:0;font-size:26px;letter-spacing:-.5px}.online{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:#e7edff;margin-top:8px}.dot{width:7px;height:7px;border-radius:50%;background:#56e0a4}
+main{padding:18px 16px}.wallet{margin-top:-2px;border-radius:22px;padding:18px;color:var(--ink);background:#fff;box-shadow:0 8px 28px #1d2c6810;border:1px solid #edf0f8}
+.wallet-head{display:flex;align-items:center;justify-content:space-between;font-size:13px;color:var(--muted)}.balance{font-size:30px;font-weight:800;letter-spacing:-.8px;margin:8px 0 15px}.wallet-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.action{height:44px;border:0;border-radius:13px;font-weight:750;color:#fff;background:linear-gradient(110deg,var(--brand),var(--violet))}.action.alt{background:#eef2ff;color:var(--ink)}
+.section{display:flex;align-items:center;justify-content:space-between;margin:23px 3px 12px}.section h2{font-size:16px;margin:0}.link{border:0;background:none;color:var(--brand);font-size:12px;font-weight:700}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.quick button{border:1px solid var(--line);background:#fff;border-radius:17px;padding:13px 3px 11px;color:var(--ink);font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:8px}.qicon{width:38px;height:38px;border-radius:13px;background:#edf1ff;display:grid;place-items:center;font-size:19px;color:var(--brand)}
+.card{background:#fff;border:1px solid var(--line);border-radius:19px;padding:15px}.recent{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #f0f1f7}.recent:last-child{border:0;padding-bottom:0}.avatar{width:40px;height:40px;border-radius:50%;background:#e9edff;color:var(--brand);display:grid;place-items:center;font-weight:800}.who{flex:1;min-width:0}.who strong{display:block;font-size:13px}.who small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.call-icon{border:0;width:34px;height:34px;border-radius:50%;background:#eaf8f2;color:var(--green);font-size:17px}
+.page{display:none}.page.active{display:block}.page-title{font-size:22px;font-weight:800;margin:6px 3px 16px}
+.number{width:100%;height:54px;border:1px solid var(--line);border-radius:15px;background:#fff;padding:0 15px;font-size:20px;color:var(--ink);text-align:center;outline:none}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:16px 0}.keypad button{height:57px;border:1px solid var(--line);background:#fff;border-radius:16px;color:var(--ink);font-size:22px;font-weight:650}.keypad button small{display:block;font-size:9px;color:var(--muted);letter-spacing:1px}
+.call-main{width:66px;height:66px;border:0;border-radius:50%;display:block;margin:6px auto;background:linear-gradient(135deg,#16a875,#0c9166);color:#fff;font-size:25px;box-shadow:0 8px 18px #159b6833}
+.field{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;background:#fff;color:var(--ink);margin:6px 0 13px}
+.bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,480px);height:76px;background:#fff;border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:8px 5px max(8px,env(safe-area-inset-bottom));z-index:5}
+.bottom button{border:0;background:none;color:#929ab0;font-size:10px;font-weight:650;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}.bottom button span{font-size:20px}.bottom button.active{color:var(--brand)}
+.overlay{display:none;position:fixed;inset:0;background:#10193677;z-index:10;align-items:flex-end;justify-content:center}.overlay.show{display:flex}.sheet{width:min(100%,480px);background:#fff;border-radius:24px 24px 0 0;padding:22px 20px 30px}.sheet h3{margin:0 0 8px}.sheet p{font-size:12px;color:var(--muted);line-height:1.5}.methods{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:17px 0}.methods button{height:55px;border:1px solid var(--line);border-radius:13px;background:#f8f9fd;color:var(--ink);font-weight:750}.close{width:100%;height:45px;border:0;border-radius:12px;background:var(--ink);color:#fff;font-weight:700}
+.notice{font-size:11px;color:var(--muted);text-align:center;padding:12px 5px}.empty{text-align:center;color:var(--muted);font-size:13px;padding:26px 10px}
+@media(min-width:600px){body{padding:20px 0}.app{min-height:calc(100vh - 40px);border-radius:28px;overflow:hidden}.bottom{bottom:20px;border-radius:0 0 28px 28px}}
+</style>
+</head>
+<body>
+<div class="app">
+<header class="top"><div class="topline"><div class="brand"><div class="logo">☎</div>Aamar Calling</div><div class="profile">A</div></div><div class="greet">Welcome back</div><h1>Stay connected.</h1><div class="online"><i class="dot"></i> SIP account ready to connect</div></header>
 <main>
-<section id="login" class="card">
-<h2>Sign in to Aamar Calling</h2><p class="sub">Enter the SIP account details provided by your service provider.</p>
-<label for="user">SIP Username</label><input id="user" autocomplete="username" placeholder="Enter SIP username">
-<label for="pass">SIP Password</label><input id="pass" type="password" autocomplete="current-password" placeholder="Enter SIP password">
-<label for="server">SIP Server / Domain</label><input id="server" placeholder="Enter SIP server or domain">
-<button class="primary" onclick="previewLogin()">Connect Account</button>
-<div class="status" id="status">● Preview mode · No server connected</div>
-<p class="note">This page previews the interface only. It does not authenticate with SIP or place real calls.</p>
-</section>
-<section id="dashboard" class="hidden">
-<div class="account"><span class="eyebrow">PREVIEW ACCOUNT</span><strong id="accountName">SIP user</strong><span id="accountServer" style="font-size:13px;color:#68738d">Server not connected</span></div>
-<div class="card"><h2 style="text-align:left">Make a call</h2><p class="sub" style="text-align:left">Enter a phone number or extension</p>
-<label for="number">Destination number</label><input id="number" inputmode="tel" placeholder="Enter number">
-<button class="primary" style="margin-top:12px" onclick="alert('Preview only. Install the APK to test real SIP calling.')">☎ &nbsp; CALL</button>
-<div class="actions"><button class="secondary" onclick="alert('Mute control preview only.')">Mute / Unmute</button><button class="secondary" onclick="alert('Audio routing preview only.')">Speaker / Earpiece</button><button class="secondary" onclick="alert('Preview only. No active call.')">End Call</button><button class="secondary" onclick="logout()">Log out</button></div>
-<div class="status">● Interface preview · Not connected to SIP</div></div>
-</section>
-</main><div class="foot">Aamar SIP · Browser UI preview</div>
+<section id="home" class="page active">
+<div class="wallet"><div class="wallet-head"><span>MY WALLET</span><span>৳ BDT</span></div><div class="balance">৳ <span id="balance">0.00</span></div><div class="wallet-actions"><button class="action" onclick="openMoney()">＋ Add Money</button><button class="action alt" onclick="showPage('history')">Transaction History</button></div></div>
+<div class="section"><h2>Quick actions</h2></div><div class="quick">
+<button onclick="showPage('dialer')"><span class="qicon">⌨</span>Dial Pad</button><button onclick="showPage('contacts')"><span class="qicon">♙</span>Contacts</button><button onclick="showPage('history')"><span class="qicon">◷</span>Call History</button><button onclick="showPage('settings')"><span class="qicon">⚙</span>Settings</button>
 </div>
+<div class="section"><h2>Recent calls</h2><button class="link" onclick="showPage('history')">See all</button></div>
+<div class="card"><div class="recent"><div class="avatar">☎</div><div class="who"><strong>No recent calls yet</strong><small>Your call activity will appear here</small></div></div></div>
+<div class="notice">Wallet and calling are preview screens. No money is charged or added.</div>
+</section>
+<section id="dialer" class="page"><div class="page-title">Make a call</div><input class="number" id="number" inputmode="tel" placeholder="Enter phone number"><div class="keypad">
+<button onclick="key('1')">1<small>&nbsp;</small></button><button onclick="key('2')">2<small>ABC</small></button><button onclick="key('3')">3<small>DEF</small></button><button onclick="key('4')">4<small>GHI</small></button><button onclick="key('5')">5<small>JKL</small></button><button onclick="key('6')">6<small>MNO</small></button><button onclick="key('7')">7<small>PQRS</small></button><button onclick="key('8')">8<small>TUV</small></button><button onclick="key('9')">9<small>WXYZ</small></button><button onclick="key('*')">*</button><button onclick="key('0')">0<small>+</small></button><button onclick="backspace()">⌫</button></div><button class="call-main" onclick="alert('Preview only. SIP connection is not active on this webpage.')">☎</button><div class="notice">Real calls require a registered SIP account in the Android app.</div></section>
+<section id="history" class="page"><div class="page-title">History</div><div class="card"><div class="empty">No calls or transactions yet.</div></div></section>
+<section id="contacts" class="page"><div class="page-title">Contacts</div><input class="field" placeholder="Search contacts"><div class="card"><div class="empty">Your contacts will appear here when connected.</div></div></section>
+<section id="settings" class="page"><div class="page-title">Settings</div><div class="card"><label>SIP Username</label><input class="field" placeholder="Enter SIP username"><label>SIP Password</label><input class="field" type="password" placeholder="Enter SIP password"><label>SIP Server / Domain</label><input class="field" placeholder="Enter server supplied by provider"><button class="action" style="width:100%" onclick="alert('SIP registration is handled by the Android app. This is a visual preview.')">Connect SIP account</button><p class="notice">Never share your SIP password. Enter credentials only in the trusted app.</p></div></section>
+</main>
+<nav class="bottom"><button class="active" data-page="home" onclick="showPage('home',this)"><span>⌂</span>Home</button><button data-page="dialer" onclick="showPage('dialer',this)"><span>⌕</span>Dial</button><button data-page="history" onclick="showPage('history',this)"><span>◷</span>History</button><button data-page="contacts" onclick="showPage('contacts',this)"><span>♙</span>Contacts</button><button data-page="settings" onclick="showPage('settings',this)"><span>⚙</span>Settings</button></nav>
+</div>
+<div class="overlay" id="money"><div class="sheet"><h3>Add Money</h3><p>Choose a payment method. This is a design preview only. No payment or wallet credit will be processed.</p><div class="methods"><button onclick="demoMethod('bKash')">bKash</button><button onclick="demoMethod('Nagad')">Nagad</button><button onclick="demoMethod('Rocket')">Rocket</button><button onclick="demoMethod('Bank')">Bank</button></div><button class="close" onclick="closeMoney()">Close</button></div></div>
 <script>
-function previewLogin(){const u=document.getElementById('user').value.trim(),p=document.getElementById('pass').value.trim(),s=document.getElementById('server').value.trim();if(!u||!p||!s){document.getElementById('status').textContent='Please enter username, password and SIP server.';return;}document.getElementById('accountName').textContent=u;document.getElementById('accountServer').textContent=s+' · Preview only';document.getElementById('login').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');}
-function logout(){document.getElementById('dashboard').classList.add('hidden');document.getElementById('login').classList.remove('hidden');}
-</script></body></html>
+function showPage(id,btn){document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));document.getElementById(id).classList.add('active');document.querySelectorAll('.bottom button').forEach(b=>b.classList.remove('active'));const target=btn||document.querySelector('.bottom [data-page="'+id+'"]');if(target)target.classList.add('active');}
+function openMoney(){document.getElementById('money').classList.add('show')}function closeMoney(){document.getElementById('money').classList.remove('show')}function demoMethod(name){alert(name+' selected. Payment gateway is not connected in this preview.');}
+function key(v){const n=document.getElementById('number');n.value+=v;}function backspace(){const n=document.getElementById('number');n.value=n.value.slice(0,-1);}
+</script>
+</body></html>
