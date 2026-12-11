@@ -15,6 +15,7 @@ public class MainActivity extends Activity {
     private Core core;
     private ProxyConfig proxyConfig;
     private boolean registered = false;
+    private boolean speakerEnabled = false;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -91,7 +92,7 @@ public class MainActivity extends Activity {
             proxyConfig.setIdentityAddress(identity);
             proxyConfig.setServerAddr("sip:" + realm + ":" + p + ";transport=udp");
             proxyConfig.setRoute("sip:" + proxyIp + ":" + p + ";transport=udp");
-            proxyConfig.enableRegister(true);
+            proxyConfig.setRegisterEnabled(true);
             core.addProxyConfig(proxyConfig);
             core.setDefaultProxyConfig(proxyConfig);
             core.start();
@@ -110,10 +111,17 @@ public class MainActivity extends Activity {
     private void toggleAudio() {
         if (core == null) return;
         try {
-            for (Call call : core.getCalls()) {
-                call.setSpeakerEnabled(!call.getSpeakerEnabled());
-                break;
+            speakerEnabled = !speakerEnabled;
+            AudioDevice.Type wanted = speakerEnabled ? AudioDevice.Type.Speaker : AudioDevice.Type.Earpiece;
+            for (AudioDevice device : core.getAudioDevices()) {
+                if (device.getType() == wanted) {
+                    core.setOutputAudioDevice(device);
+                    say(speakerEnabled ? "Audio routed to speaker." : "Audio routed to earpiece.");
+                    return;
+                }
             }
+            speakerEnabled = !speakerEnabled;
+            say("Requested audio device is not available.");
         } catch (Exception e) { say("Audio switch: " + e.getMessage()); }
     }
     @Override protected void onDestroy() {
