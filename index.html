@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17245f"><title>Aamar IP</title>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#17245f"><link rel="icon" type="image/svg+xml" href="favicon.svg"><title>Aamar IP</title>
 <style>
 :root{--ink:#17245f;--blue:#3158d8;--violet:#7045d8;--bg:#f5f6fc;--muted:#7b849f;--line:#e8ebf5}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:Inter,system-ui,Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}
 .app{width:min(100%,480px);min-height:100vh;margin:auto;background:#f8f9fd;padding-bottom:24px;box-shadow:0 0 45px #15245c12}
 header{padding:23px 20px 22px;color:#fff;background:linear-gradient(125deg,#17245f,#3158d8 62%,#7045d8);border-radius:0 0 27px 27px}
-.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:850}.logo{width:42px;height:42px;border-radius:14px;background:#ffffff24;display:grid;place-items:center;font-size:23px}
+.brand{display:flex;align-items:center;gap:10px;font-size:20px;font-weight:850}.logo{width:42px;height:42px;border-radius:14px;background:#ffffff24;display:grid;place-items:center;overflow:hidden}.logo img{width:100%;height:100%;object-fit:cover}
 .welcome{margin-top:22px;color:#dce4ff;font-size:13px}.tagline{font-size:25px;font-weight:800;margin-top:4px}.status{font-size:11px;color:#e7edff;margin-top:8px}.dot{display:inline-block;width:7px;height:7px;background:#56e0a4;border-radius:50%;margin-right:6px}
 main{padding:17px 16px}
 .tabs{display:grid;grid-template-columns:1fr 1fr;gap:7px;background:#e9edfb;padding:5px;border-radius:15px;margin:0 0 15px}.tabs button,.subtabs button{height:43px;border:0;border-radius:11px;background:transparent;color:var(--muted);font-weight:800}.tabs button.active,.subtabs button.active{background:#fff;color:var(--blue);box-shadow:0 3px 12px #1d2c6812}
@@ -19,7 +19,7 @@ main{padding:17px 16px}
 .call-overlay{display:none;position:fixed;inset:0;z-index:8;background:linear-gradient(145deg,#17245f,#3158d8 65%,#7045d8);color:#fff;align-items:center;justify-content:center;padding:24px}.call-overlay.show{display:flex}.call-screen{text-align:center;width:min(100%,380px)}.call-avatar{width:92px;height:92px;border-radius:50%;margin:0 auto 18px;background:#ffffff24;display:grid;place-items:center;font-size:38px}.call-screen h2{margin:0 0 7px;font-size:24px}.call-state{color:#dce4ff;font-size:13px;margin-bottom:42px}.call-controls{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.call-control{border:1px solid #ffffff38;background:#ffffff1c;color:#fff;border-radius:17px;min-height:82px;font-weight:750}.call-control span{display:block;font-size:23px;margin-bottom:6px}.call-control.active{background:#fff;color:var(--ink)}.end-call{margin-top:30px;width:68px;height:68px;border:0;border-radius:50%;background:#e84b5b;color:#fff;font-size:27px}.recording-note{font-size:11px;color:#e5eaff;line-height:1.5;margin-top:22px}
 @media(min-width:600px){body{padding:20px 0}.app{min-height:calc(100vh - 40px);border-radius:27px;overflow:hidden}}
 </style></head><body><div class="app">
-<header><div class="brand"><div class="logo">☎</div>Aamar IP</div><div class="welcome">Welcome back</div><div class="tagline">Stay connected.</div><div class="status"><span class="dot"></span>Internet calling</div></header>
+<header><div class="brand"><div class="logo"><img src="favicon.svg" alt="Aamar IP logo"></div>Aamar IP</div><div class="welcome">Welcome back</div><div class="tagline">Stay connected.</div><div class="status"><span class="dot"></span>Internet calling</div></header>
 <main>
 <div class="tabs"><button class="active" onclick="switchMain('dial',this)">☎ &nbsp; Dial</button><button onclick="switchMain('contacts',this)">♙ &nbsp; Contact</button></div>
 <section id="dial" class="panel active">
