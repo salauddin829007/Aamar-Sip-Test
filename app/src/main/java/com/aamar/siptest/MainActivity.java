@@ -2,148 +2,43 @@ package com.aamar.siptest;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.content.pm.PackageManager;
 import android.os.Bundle;
-import android.view.View;
-import android.view.ViewGroup;
 import android.view.Gravity;
+import android.view.View;
 import android.widget.*;
 
 import org.linphone.core.*;
 
 public class MainActivity extends Activity {
-    private EditText proxy, domain, port, username, authId, password, target, server;
-    private TextView status, log, callPanel;
+    private EditText username, password, server, target;
+    private TextView status, log;
     private Core core;
     private ProxyConfig proxyConfig;
-    private boolean registered = false;
+    private volatile boolean registered = false;
     private boolean speakerEnabled = false;
+    private String sipDomain = "103.101.197.95";
+    private String sipUsername = "";
+
+    private final int navy = Color.rgb(13, 27, 82);
+    private final int blue = Color.rgb(0, 105, 245);
+    private final int purple = Color.rgb(117, 35, 245);
+    private final int page = Color.rgb(239, 243, 255);
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        buildUi();
-        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 10);
-    }
-
-    private void buildUi() {
-        getWindow().setStatusBarColor(Color.rgb(0, 91, 235));
+        getWindow().setStatusBarColor(blue);
         getWindow().setNavigationBarColor(Color.rgb(12, 35, 130));
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(Color.rgb(238, 242, 255));
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(22, 24, 22, 24);
-        scroll.addView(root);
-        setContentView(scroll);
-
-        LinearLayout hero = new LinearLayout(this);
-        hero.setOrientation(LinearLayout.VERTICAL);
-        hero.setGravity(Gravity.CENTER);
-        hero.setPadding(12, 24, 12, 26);
-        hero.setBackground(gradient(Color.rgb(0, 105, 245), Color.rgb(117, 35, 245), 28));
-        root.addView(hero);
-        TextView logo = text("☎", 46, Color.WHITE, true);
-        hero.addView(logo);
-        hero.addView(text("Aamar SIP", 34, Color.WHITE, true));
-        hero.addView(text("Connect  •  Call  •  Talk", 17, Color.WHITE, false));
-
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(20, 24, 20, 22);
-        card.setBackground(shape(Color.WHITE, Color.rgb(220, 226, 250), 26));
-        card.setElevation(8);
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
-        cp.topMargin = 18;
-        root.addView(card, cp);
-
-        TextView heading = text("Login to Your SIP Account", 23, Color.rgb(8, 29, 112), true);
-        heading.setGravity(Gravity.CENTER);
-        card.addView(heading);
-        TextView sub = text("Enter your SIP details to continue", 14, Color.rgb(91, 105, 155), false);
-        sub.setGravity(Gravity.CENTER);
-        card.addView(sub);
-
-        username = loginField(card, "SIP Username", "Enter SIP username", false);
-        password = loginField(card, "SIP Password", "Enter SIP password", true);
-        server = loginField(card, "SIP Server", "Enter SIP server address", false);
-        server.setText("103.101.197.95");
-
-        CheckBox remember = new CheckBox(this);
-        remember.setText("Remember username");
-        remember.setTextColor(Color.rgb(8, 29, 112));
-        card.addView(remember);
-        String saved = getSharedPreferences("sip_login", MODE_PRIVATE).getString("username", "");
-        username.setText(saved);
-        remember.setChecked(!saved.isEmpty());
-
-        Button login = new Button(this);
-        login.setText("➜   Login / Register");
-        login.setTextColor(Color.WHITE);
-        login.setTextSize(18);
-        login.setAllCaps(false);
-        login.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        login.setBackground(gradient(Color.rgb(0, 111, 245), Color.rgb(153, 20, 242), 24));
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, 58);
-        bp.topMargin = 14;
-        card.addView(login, bp);
-
-        status = text("●  Ready to Connect\n    SIP over UDP", 16, Color.rgb(17, 105, 42), true);
-        status.setGravity(Gravity.CENTER);
-        status.setPadding(10, 14, 10, 14);
-        status.setBackground(shape(Color.rgb(224, 248, 228), Color.rgb(151, 224, 160), 18));
-        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
-        stp.topMargin = 16;
-        card.addView(status, stp);
-
-        TextView features = text("☎  HD Call       ◆  Secure       ⚡  Fast       ◎  Global", 13, Color.rgb(8, 29, 112), true);
-        features.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
-        fp.topMargin = 22;
-        root.addView(features, fp);
-
-        callPanel = text("CALLING CONTROLS", 18, Color.rgb(8, 29, 112), true);
-        callPanel.setPadding(0, 24, 0, 8);
-        root.addView(callPanel);
-        callPanel.setVisibility(View.GONE);
-        target = field(root, "Call destination number / extension", "");
-        Button call = button(root, "Call"); call.setOnClickListener(v -> placeCall());
-        Button hang = button(root, "Hang up"); hang.setOnClickListener(v -> { if (core != null) core.terminateAllCalls(); });
-        Button mute = button(root, "Mute / Unmute"); mute.setOnClickListener(v -> { if (core != null) core.setMicEnabled(!core.isMicEnabled()); });
-        Button audio = button(root, "Speaker / Earpiece"); audio.setOnClickListener(v -> toggleAudio());
-        target.setVisibility(View.GONE); call.setVisibility(View.GONE); hang.setVisibility(View.GONE);
-        mute.setVisibility(View.GONE); audio.setVisibility(View.GONE);
-        root.setTag(new View[]{target, call, hang, mute, audio});
-
-        log = text("", 12, Color.DKGRAY, false);
-        root.addView(log);
-        TextView footer = text("Aamar SIP  •  Secure VoIP", 12, Color.GRAY, false);
-        footer.setGravity(Gravity.CENTER);
-        root.addView(footer);
-
-        proxy = hiddenField(root, "103.101.197.95");
-        domain = hiddenField(root, "103.101.197.95");
-        port = hiddenField(root, "5060");
-        authId = hiddenField(root, "");
-
-        login.setOnClickListener(v -> {
-            String host = server.getText().toString().trim();
-            if (host.isEmpty()) { say("Enter SIP server address."); return; }
-            if (remember.isChecked()) getSharedPreferences("sip_login", MODE_PRIVATE).edit()
-                    .putString("username", username.getText().toString().trim()).apply();
-            else getSharedPreferences("sip_login", MODE_PRIVATE).edit().remove("username").apply();
-            proxy.setText(host);
-            domain.setText(host);
-            port.setText("5060");
-            register();
-        });
+        buildLoginUi();
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 10);
+        }
     }
 
-    private GradientDrawable shape(int color, int stroke, int radius) {
+    private GradientDrawable rounded(int color, int stroke, int radius) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(color);
         d.setCornerRadius(radius);
@@ -157,7 +52,7 @@ public class MainActivity extends Activity {
         return d;
     }
 
-    private TextView text(String value, int size, int color, boolean bold) {
+    private TextView label(String value, int size, int color, boolean bold) {
         TextView t = new TextView(this);
         t.setText(value);
         t.setTextSize(size);
@@ -166,105 +61,331 @@ public class MainActivity extends Activity {
         return t;
     }
 
-    private EditText loginField(LinearLayout parent, String label, String hint, boolean secret) {
-        TextView l = text(label, 15, Color.rgb(0, 75, 210), true);
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private void buildLoginUi() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(page);
+        LinearLayout root = column();
+        root.setPadding(18, 22, 18, 24);
+        scroll.addView(root);
+        setContentView(scroll);
+
+        LinearLayout hero = column();
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(16, 22, 16, 24);
+        hero.setBackground(gradient(blue, purple, 28));
+        root.addView(hero);
+        hero.addView(label("☎", 42, Color.WHITE, true));
+        hero.addView(label("Aamar SIP", 32, Color.WHITE, true));
+        hero.addView(label("Connect  •  Call  •  Talk", 15, Color.WHITE, false));
+
+        LinearLayout card = column();
+        card.setPadding(20, 22, 20, 22);
+        card.setBackground(rounded(Color.WHITE, Color.rgb(220, 226, 250), 24));
+        card.setElevation(7);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = 18;
+        root.addView(card, cp);
+
+        TextView heading = label("Sign in to Aamar Calling", 22, navy, true);
+        heading.setGravity(Gravity.CENTER);
+        card.addView(heading);
+        TextView sub = label("Enter the SIP account provided to you", 14, Color.DKGRAY, false);
+        sub.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, -2);
+        sp.topMargin = 5;
+        card.addView(sub, sp);
+
+        username = loginField(card, "SIP Username", "Enter SIP username", false);
+        password = loginField(card, "SIP Password", "Enter SIP password", true);
+        server = loginField(card, "SIP Server / Domain", "Enter SIP server", false);
+        server.setText("103.101.197.95");
+
+        CheckBox remember = new CheckBox(this);
+        remember.setText("Remember username on this phone");
+        remember.setTextColor(navy);
+        card.addView(remember);
+        String saved = getSharedPreferences("sip_login", MODE_PRIVATE).getString("username", "");
+        username.setText(saved);
+        remember.setChecked(!saved.isEmpty());
+
+        Button login = primaryButton("Connect Account");
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, 56);
+        bp.topMargin = 14;
+        card.addView(login, bp);
+
+        status = label("●  Ready to connect", 15, Color.rgb(17, 105, 42), true);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(10, 14, 10, 14);
+        status.setBackground(rounded(Color.rgb(224, 248, 228), Color.rgb(151, 224, 160), 16));
+        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
+        stp.topMargin = 14;
+        card.addView(status, stp);
+
+        log = label("", 12, Color.DKGRAY, false);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.topMargin = 10;
-        parent.addView(l, lp);
+        lp.topMargin = 12;
+        card.addView(log, lp);
+
+        TextView footer = label("Aamar SIP  •  Secure internet calling", 12, Color.GRAY, false);
+        footer.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+        fp.topMargin = 18;
+        root.addView(footer, fp);
+
+        login.setOnClickListener(v -> {
+            String host = server.getText().toString().trim();
+            String user = username.getText().toString().trim();
+            String pass = password.getText().toString();
+            if (host.isEmpty() || user.isEmpty() || pass.isEmpty()) {
+                showStatus("Please enter username, password and SIP server.", false);
+                return;
+            }
+            if (remember.isChecked()) {
+                getSharedPreferences("sip_login", MODE_PRIVATE).edit().putString("username", user).apply();
+            } else {
+                getSharedPreferences("sip_login", MODE_PRIVATE).edit().remove("username").apply();
+            }
+            sipDomain = host;
+            sipUsername = user;
+            connect(user, pass, host);
+        });
+    }
+
+    private EditText loginField(LinearLayout parent, String title, String hint, boolean secret) {
+        TextView t = label(title, 14, navy, true);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(-1, -2);
+        tlp.topMargin = 13;
+        parent.addView(t, tlp);
         EditText e = new EditText(this);
         e.setSingleLine(true);
         e.setTextSize(16);
         e.setHint(hint);
-        e.setPadding(16, 10, 16, 10);
-        e.setBackground(shape(Color.rgb(244, 247, 255), Color.rgb(203, 213, 239), 16));
+        e.setPadding(15, 8, 15, 8);
+        e.setBackground(rounded(Color.rgb(245, 247, 255), Color.rgb(203, 213, 239), 14));
         if (secret) e.setInputType(129);
-        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, 54);
+        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, 52);
         ep.topMargin = 5;
         parent.addView(e, ep);
         return e;
     }
 
-    private EditText hiddenField(LinearLayout parent, String value) {
-        EditText e = new EditText(this);
-        e.setText(value);
-        e.setVisibility(View.GONE);
-        parent.addView(e);
-        return e;
-    }
-
-    private EditText field(LinearLayout parent, String label, String hint) {
-        TextView t = text(label, 14, Color.rgb(8, 29, 112), true);
-        parent.addView(t);
-        EditText e = new EditText(this);
-        e.setSingleLine(true);
-        e.setHint(hint);
-        parent.addView(e);
-        return e;
-    }
-
-    private Button button(LinearLayout parent, String label) {
+    private Button primaryButton(String title) {
         Button b = new Button(this);
-        b.setText(label);
-        parent.addView(b);
+        b.setText(title);
+        b.setTextColor(Color.WHITE);
+        b.setTextSize(16);
+        b.setAllCaps(false);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setBackground(gradient(blue, purple, 22));
         return b;
     }
 
-    private void say(String s) {
+    private Button actionButton(String title) {
+        Button b = new Button(this);
+        b.setText(title);
+        b.setTextSize(15);
+        b.setAllCaps(false);
+        b.setTextColor(navy);
+        b.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        b.setBackground(rounded(Color.WHITE, Color.rgb(215, 222, 245), 16));
+        return b;
+    }
+
+    private void showStatus(String message, boolean success) {
         runOnUiThread(() -> {
-            if (status != null) status.setText("●  " + s + "\n    SIP over UDP");
-            if (log != null) log.append(s + "\n");
-            if (registered && callPanel != null) {
-                callPanel.setVisibility(View.VISIBLE);
-                View[] controls = (View[]) ((ViewGroup) callPanel.getParent()).getTag();
-                for (View control : controls) control.setVisibility(View.VISIBLE);
+            if (status != null) {
+                status.setText((success ? "●  " : "•  ") + message);
+                status.setTextColor(success ? Color.rgb(17, 105, 42) : Color.rgb(155, 45, 35));
             }
+            if (log != null) log.append(message + "\n");
         });
     }
 
-    private void register() {
+    private void connect(String user, String pass, String host) {
         try {
-            String user = username.getText().toString().trim();
-            String realm = domain.getText().toString().trim();
-            String proxyIp = proxy.getText().toString().trim();
-            String pass = password.getText().toString();
-            int p = Integer.parseInt(port.getText().toString().trim());
-            if (user.isEmpty() || realm.isEmpty() || pass.isEmpty()) { say("Enter username, SIP domain and password."); return; }
-            say("Starting SIP core...");
+            registered = false;
+            showStatus("Connecting to SIP server...", true);
+            if (core != null) {
+                try { core.stop(); } catch (Exception ignored) {}
+                core = null;
+            }
+
             Factory factory = Factory.instance();
             core = factory.createCore(null, null, this);
             core.addListener(new CoreListenerStub() {
-                @Override public void onRegistrationStateChanged(Core c, ProxyConfig cfg, RegistrationState state, String message) {
-                    say("Registration: " + state + " " + message);
+                @Override public void onRegistrationStateChanged(Core c, ProxyConfig cfg,
+                        RegistrationState state, String message) {
                     registered = state == RegistrationState.Ok;
+                    if (registered) {
+                        runOnUiThread(() -> {
+                            showStatus("SIP account connected successfully.", true);
+                            buildCallDashboard();
+                        });
+                    } else {
+                        showStatus("SIP " + state + ": " + message, false);
+                    }
                 }
+
                 @Override public void onCallStateChanged(Core c, Call call, Call.State state, String message) {
-                    say("Call: " + state + " " + message);
-                    if (state == Call.State.IncomingReceived) say("Incoming call. Answer from the call notification in the app if available.");
+                    showStatus("Call " + state + ": " + message, state == Call.State.StreamsRunning);
                 }
             });
-            AuthInfo auth = factory.createAuthInfo(user, authId.getText().toString().trim().isEmpty() ? user : authId.getText().toString().trim(), pass, null, null, realm);
+
+            AuthInfo auth = factory.createAuthInfo(user, user, pass, null, null, host);
             core.addAuthInfo(auth);
-            Address identity = core.interpretUrl("sip:" + user + "@" + realm);
+            Address identity = core.interpretUrl("sip:" + user + "@" + host);
+            if (identity == null) {
+                showStatus("Invalid SIP server or account address.", false);
+                return;
+            }
             proxyConfig = core.createProxyConfig();
             proxyConfig.setIdentityAddress(identity);
-            proxyConfig.setServerAddr("sip:" + realm + ":" + p + ";transport=udp");
-            proxyConfig.setRoute("sip:" + proxyIp + ":" + p + ";transport=udp");
+            proxyConfig.setServerAddr("sip:" + host + ":5060;transport=udp");
+            proxyConfig.setRoute("sip:" + host + ":5060;transport=udp");
             proxyConfig.setRegisterEnabled(true);
             core.addProxyConfig(proxyConfig);
             core.setDefaultProxyConfig(proxyConfig);
             core.start();
-            say("SIP registration requested. Wait for the result.");
-        } catch (Exception e) { say("Setup error: " + e.getMessage()); }
+            showStatus("Registration request sent. Waiting for server...", true);
+        } catch (Exception e) {
+            showStatus("Connection error: " + e.getMessage(), false);
+        }
+    }
+
+    private void buildCallDashboard() {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(page);
+        LinearLayout root = column();
+        root.setPadding(18, 22, 18, 24);
+        scroll.addView(root);
+        setContentView(scroll);
+
+        LinearLayout hero = column();
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(16, 24, 16, 24);
+        hero.setBackground(gradient(blue, purple, 26));
+        root.addView(hero);
+        hero.addView(label("☎", 40, Color.WHITE, true));
+        hero.addView(label("Aamar Calling", 29, Color.WHITE, true));
+        hero.addView(label("Your SIP account is connected", 14, Color.WHITE, false));
+
+        LinearLayout account = column();
+        account.setPadding(18, 18, 18, 18);
+        account.setBackground(rounded(Color.WHITE, Color.rgb(220, 226, 250), 20));
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-1, -2);
+        ap.topMargin = 16;
+        root.addView(account, ap);
+        account.addView(label("CONNECTED ACCOUNT", 12, Color.GRAY, true));
+        TextView userLine = label(sipUsername, 21, navy, true);
+        LinearLayout.LayoutParams ulp = new LinearLayout.LayoutParams(-1, -2);
+        ulp.topMargin = 4;
+        account.addView(userLine, ulp);
+        account.addView(label(sipDomain + "  •  SIP over UDP", 13, Color.DKGRAY, false));
+
+        LinearLayout dialCard = column();
+        dialCard.setPadding(18, 20, 18, 18);
+        dialCard.setBackground(rounded(Color.WHITE, Color.rgb(220, 226, 250), 20));
+        LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(-1, -2);
+        dp.topMargin = 16;
+        root.addView(dialCard, dp);
+        dialCard.addView(label("Call a phone number or extension", 18, navy, true));
+        target = new EditText(this);
+        target.setSingleLine(true);
+        target.setTextSize(20);
+        target.setHint("Enter number");
+        target.setInputType(3);
+        target.setPadding(15, 10, 15, 10);
+        target.setBackground(rounded(Color.rgb(245, 247, 255), Color.rgb(203, 213, 239), 14));
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-1, 58);
+        tp.topMargin = 14;
+        dialCard.addView(target, tp);
+
+        Button call = primaryButton("☎   CALL");
+        LinearLayout.LayoutParams cbp = new LinearLayout.LayoutParams(-1, 54);
+        cbp.topMargin = 14;
+        dialCard.addView(call, cbp);
+        call.setOnClickListener(v -> placeCall());
+
+        Button hang = actionButton("End Call");
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, 50);
+        hp.topMargin = 9;
+        dialCard.addView(hang, hp);
+        hang.setOnClickListener(v -> { if (core != null) core.terminateAllCalls(); });
+
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+        rp.topMargin = 9;
+        dialCard.addView(row, rp);
+        Button mute = actionButton("Mute / Unmute");
+        Button audio = actionButton("Speaker / Earpiece");
+        row.addView(mute, new LinearLayout.LayoutParams(0, 50, 1));
+        LinearLayout.LayoutParams audp = new LinearLayout.LayoutParams(0, 50, 1);
+        audp.leftMargin = 8;
+        row.addView(audio, audp);
+        mute.setOnClickListener(v -> {
+            if (core != null) {
+                core.setMicEnabled(!core.isMicEnabled());
+                showStatus(core.isMicEnabled() ? "Microphone on." : "Microphone muted.", true);
+            }
+        });
+        audio.setOnClickListener(v -> toggleAudio());
+
+        status = label("●  Connected and ready", 14, Color.rgb(17, 105, 42), true);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(12, 14, 12, 14);
+        status.setBackground(rounded(Color.rgb(224, 248, 228), Color.rgb(151, 224, 160), 16));
+        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
+        stp.topMargin = 14;
+        root.addView(status, stp);
+        log = label("", 12, Color.DKGRAY, false);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = 10;
+        root.addView(log, lp);
+
+        Button disconnect = actionButton("Disconnect / Log out");
+        LinearLayout.LayoutParams xp = new LinearLayout.LayoutParams(-1, 48);
+        xp.topMargin = 16;
+        root.addView(disconnect, xp);
+        disconnect.setOnClickListener(v -> {
+            registered = false;
+            try { if (core != null) { core.stop(); core = null; } } catch (Exception ignored) {}
+            buildLoginUi();
+            showStatus("Disconnected. Sign in to connect again.", false);
+        });
     }
 
     private void placeCall() {
         try {
-            if (core == null || !registered) { say("Register successfully before calling."); return; }
+            if (core == null || !registered) {
+                showStatus("Connect your SIP account before calling.", false);
+                return;
+            }
             String number = target.getText().toString().trim();
-            if (number.isEmpty()) { say("Enter destination number."); return; }
-            core.invite("sip:" + number + "@" + domain.getText().toString().trim());
-        } catch (Exception e) { say("Call error: " + e.getMessage()); }
+            if (number.isEmpty()) {
+                showStatus("Enter the destination phone number.", false);
+                return;
+            }
+            Address destination = core.interpretUrl("sip:" + number + "@" + sipDomain);
+            if (destination == null) {
+                showStatus("Invalid destination number.", false);
+                return;
+            }
+            core.inviteAddress(destination);
+            showStatus("Calling " + number + "...", true);
+        } catch (Exception e) {
+            showStatus("Call error: " + e.getMessage(), false);
+        }
     }
+
     private void toggleAudio() {
         if (core == null) return;
         try {
@@ -273,14 +394,33 @@ public class MainActivity extends Activity {
             for (AudioDevice device : core.getAudioDevices()) {
                 if (device.getType() == wanted) {
                     core.setOutputAudioDevice(device);
-                    say(speakerEnabled ? "Audio routed to speaker." : "Audio routed to earpiece.");
+                    showStatus(speakerEnabled ? "Audio routed to speaker." : "Audio routed to earpiece.", true);
                     return;
                 }
             }
             speakerEnabled = !speakerEnabled;
-            say("Requested audio device is not available.");
-        } catch (Exception e) { say("Audio switch: " + e.getMessage()); }
+            showStatus("Requested audio device is not available.", false);
+        } catch (Exception e) {
+            showStatus("Audio switch error: " + e.getMessage(), false);
+        }
     }
+
+    @Override public void onBackPressed() {
+        if (registered) {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Stay connected?")
+                .setMessage("Going back may disconnect this SIP test session.")
+                .setNegativeButton("Stay", (d, w) -> d.dismiss())
+                .setPositiveButton("Disconnect", (d, w) -> {
+                    registered = false;
+                    try { if (core != null) { core.stop(); core = null; } } catch (Exception ignored) {}
+                    buildLoginUi();
+                }).show();
+        } else {
+            super.onBackPressed();
+        }
+    }
+
     @Override protected void onDestroy() {
         try { if (core != null) { core.stop(); core = null; } } catch (Exception ignored) {}
         super.onDestroy();
