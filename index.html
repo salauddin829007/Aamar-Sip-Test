@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aamar Calling | Preview</title>
+<style>
+:root{--navy:#101d55;--blue:#1769ee;--purple:#782cf2;--bg:#f1f4fc;--muted:#68738d}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(145deg,#edf3ff,#f8f5ff);font-family:Inter,Arial,sans-serif;color:var(--navy);min-height:100vh;display:grid;place-items:center;padding:22px}
+.phone{width:min(100%,420px);background:#fff;border-radius:30px;box-shadow:0 22px 65px #18295b25;overflow:hidden;border:1px solid #e5e9f5}
+.hero{padding:30px 24px 26px;text-align:center;color:#fff;background:linear-gradient(120deg,var(--blue),var(--purple))}
+.logo{font-size:40px}.hero h1{margin:8px 0 5px;font-size:29px}.hero p{margin:0;opacity:.9;font-size:14px}
+main{padding:24px}.card{border:1px solid #e5e9f5;border-radius:22px;padding:21px;box-shadow:0 7px 24px #1c2b5910}
+h2{font-size:21px;text-align:center;margin:0 0 6px}.sub{text-align:center;color:var(--muted);font-size:13px;margin:0 0 18px}
+label{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
+input{width:100%;height:49px;border:1px solid #d8dfef;border-radius:12px;padding:0 13px;font-size:15px;background:#f8faff;color:var(--navy);outline:none}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px #1769ee18}
+button{border:0;border-radius:13px;height:51px;padding:0 16px;font-size:15px;font-weight:700;cursor:pointer}
+.primary{width:100%;margin-top:18px;color:#fff;background:linear-gradient(110deg,var(--blue),var(--purple))}
+.secondary{background:#f1f4fc;color:var(--navy);border:1px solid #e0e6f3}
+.status{margin-top:15px;padding:12px;border-radius:12px;background:#f0f8f2;color:#23733b;font-size:13px;text-align:center}
+.note{font-size:11px;color:var(--muted);text-align:center;line-height:1.5;margin:16px 3px 0}
+.hidden{display:none}.account{background:#f6f8ff;border:1px solid #e5e9f5;border-radius:16px;padding:15px;margin-bottom:16px}
+.eyebrow{font-size:10px;letter-spacing:1px;color:var(--muted);font-weight:800}.account strong{display:block;font-size:20px;margin:6px 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:9px}
+.actions button{height:46px}.call{background:linear-gradient(110deg,var(--blue),var(--purple));color:#fff}
+.foot{text-align:center;color:var(--muted);font-size:11px;padding:0 20px 20px}
+</style></head>
+<body><div class="phone">
+<header class="hero"><div class="logo">☎</div><h1>Aamar Calling</h1><p>Connect · Call · Talk</p></header>
+<main>
+<section id="login" class="card">
+<h2>Sign in to Aamar Calling</h2><p class="sub">Enter the SIP account details provided by your service provider.</p>
+<label for="user">SIP Username</label><input id="user" autocomplete="username" placeholder="Enter SIP username">
+<label for="pass">SIP Password</label><input id="pass" type="password" autocomplete="current-password" placeholder="Enter SIP password">
+<label for="server">SIP Server / Domain</label><input id="server" placeholder="Enter SIP server or domain">
+<button class="primary" onclick="previewLogin()">Connect Account</button>
+<div class="status" id="status">● Preview mode · No server connected</div>
+<p class="note">This page previews the interface only. It does not authenticate with SIP or place real calls.</p>
+</section>
+<section id="dashboard" class="hidden">
+<div class="account"><span class="eyebrow">PREVIEW ACCOUNT</span><strong id="accountName">SIP user</strong><span id="accountServer" style="font-size:13px;color:#68738d">Server not connected</span></div>
+<div class="card"><h2 style="text-align:left">Make a call</h2><p class="sub" style="text-align:left">Enter a phone number or extension</p>
+<label for="number">Destination number</label><input id="number" inputmode="tel" placeholder="Enter number">
+<button class="primary" style="margin-top:12px" onclick="alert('Preview only. Install the APK to test real SIP calling.')">☎ &nbsp; CALL</button>
+<div class="actions"><button class="secondary" onclick="alert('Mute control preview only.')">Mute / Unmute</button><button class="secondary" onclick="alert('Audio routing preview only.')">Speaker / Earpiece</button><button class="secondary" onclick="alert('Preview only. No active call.')">End Call</button><button class="secondary" onclick="logout()">Log out</button></div>
+<div class="status">● Interface preview · Not connected to SIP</div></div>
+</section>
+</main><div class="foot">Aamar SIP · Browser UI preview</div>
+</div>
+<script>
+function previewLogin(){const u=document.getElementById('user').value.trim(),p=document.getElementById('pass').value.trim(),s=document.getElementById('server').value.trim();if(!u||!p||!s){document.getElementById('status').textContent='Please enter username, password and SIP server.';return;}document.getElementById('accountName').textContent=u;document.getElementById('accountServer').textContent=s+' · Preview only';document.getElementById('login').classList.add('hidden');document.getElementById('dashboard').classList.remove('hidden');}
+function logout(){document.getElementById('dashboard').classList.add('hidden');document.getElementById('login').classList.remove('hidden');}
+</script></body></html>
