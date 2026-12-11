@@ -70,8 +70,58 @@ public class MainActivity extends Activity {
         getWindow().setStatusBarColor(navy);
         getWindow().setNavigationBarColor(Color.rgb(12, 35, 130));
         buildLoginUi();
+        if (!username.getText().toString().isEmpty() && !password.getText().toString().isEmpty()
+                && !server.getText().toString().isEmpty() && !port.getText().toString().isEmpty()) {
+            loginButton.performClick();   // saved account: sign in automatically
+        }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 10);
+        }
+    }
+
+    private static final String KEY_ALIAS = "aamar_sip_password_key";
+
+    /** Encrypts with an AES key that lives in the Android Keystore (never leaves the secure hardware/OS). */
+    private String encryptPassword(String plain) {
+        try {
+            java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if (!ks.containsAlias(KEY_ALIAS)) {
+                javax.crypto.KeyGenerator kg = javax.crypto.KeyGenerator.getInstance(
+                        android.security.keystore.KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore");
+                kg.init(new android.security.keystore.KeyGenParameterSpec.Builder(KEY_ALIAS,
+                        android.security.keystore.KeyProperties.PURPOSE_ENCRYPT | android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                        .setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .build());
+                kg.generateKey();
+            }
+            javax.crypto.SecretKey key = (javax.crypto.SecretKey) ks.getKey(KEY_ALIAS, null);
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.ENCRYPT_MODE, key);
+            byte[] ct = c.doFinal(plain.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return android.util.Base64.encodeToString(c.getIV(), android.util.Base64.NO_WRAP) + ":"
+                    + android.util.Base64.encodeToString(ct, android.util.Base64.NO_WRAP);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String decryptPassword(String stored) {
+        if (stored == null || !stored.contains(":")) return null;
+        try {
+            String[] parts = stored.split(":", 2);
+            java.security.KeyStore ks = java.security.KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            javax.crypto.SecretKey key = (javax.crypto.SecretKey) ks.getKey(KEY_ALIAS, null);
+            if (key == null) return null;
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.DECRYPT_MODE, key, new javax.crypto.spec.GCMParameterSpec(128,
+                    android.util.Base64.decode(parts[0], android.util.Base64.NO_WRAP)));
+            return new String(c.doFinal(android.util.Base64.decode(parts[1], android.util.Base64.NO_WRAP)),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return null;
         }
     }
 
@@ -188,7 +238,7 @@ public class MainActivity extends Activity {
         port = loginField(card, "SIP Port", "Enter SIP port", InputType.TYPE_CLASS_NUMBER);
 
         CheckBox remember = new CheckBox(this);
-        remember.setText("Remember username, server and port on this phone (password is never saved)");
+        remember.setText("Keep me signed in on this phone (password is saved encrypted)");
         remember.setTextColor(navy);
         LinearLayout.LayoutParams rmp = new LinearLayout.LayoutParams(-1, -2);
         rmp.topMargin = dp(8);
@@ -199,6 +249,8 @@ public class MainActivity extends Activity {
         server.setText(prefs.getString("server", ""));
         port.setText(prefs.getString("port", ""));
         remember.setChecked(!savedUser.isEmpty());
+        String savedPass = decryptPassword(prefs.getString("pass", null));
+        if (savedPass != null) password.setText(savedPass);
 
         Button login = primaryButton("Connect Account");
         loginButton = login;
@@ -249,8 +301,10 @@ public class MainActivity extends Activity {
             android.content.SharedPreferences.Editor ed = getSharedPreferences("sip_login", MODE_PRIVATE).edit();
             if (remember.isChecked()) {
                 ed.putString("username", user).putString("server", host).putString("port", String.valueOf(portNum));
+                String enc = encryptPassword(pass);
+                if (enc != null) ed.putString("pass", enc); else ed.remove("pass");
             } else {
-                ed.remove("username").remove("server").remove("port");
+                ed.remove("username").remove("server").remove("port").remove("pass");
             }
             ed.apply();
             sipDomain = host;
@@ -520,7 +574,10 @@ public class MainActivity extends Activity {
         out.setPadding(dp(16), 0, dp(16), 0);
         out.setBackground(rounded(surface, Color.rgb(70, 80, 150), 19));
         top.addView(out, new LinearLayout.LayoutParams(-2, dp(38)));
-        out.setOnClickListener(v -> disconnectAndShowLogin("Disconnected. Sign in to connect again."));
+        out.setOnClickListener(v -> {
+            getSharedPreferences("sip_login", MODE_PRIVATE).edit().remove("pass").apply();   // Log out forgets the password
+            disconnectAndShowLogin("Logged out. Sign in to connect again.");
+        });
 
         status = label("●  Connected and ready", 12, Color.WHITE, false);
         status.setPadding(dp(12), dp(8), dp(12), dp(8));
