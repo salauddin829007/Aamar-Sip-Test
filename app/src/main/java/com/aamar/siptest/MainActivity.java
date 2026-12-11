@@ -19,6 +19,7 @@ public class MainActivity extends Activity {
     private Core core;
     private Call activeCall;
     private boolean callRecording = false;
+    private String pendingRecordingPath = null;
     private Button recordButton;
     private ProxyConfig proxyConfig;
     private volatile boolean registered = false;
@@ -408,6 +409,14 @@ public class MainActivity extends Activity {
                 showStatus("Could not prepare call settings.", false);
                 return;
             }
+            java.io.File recDir = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC), "AamarIP");
+            if (!recDir.exists() && !recDir.mkdirs()) {
+                showStatus("Could not prepare the recording folder.", false);
+                return;
+            }
+            String recStamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date());
+            pendingRecordingPath = new java.io.File(recDir, "AamarIP_" + recStamp + ".wav").getAbsolutePath();
+            params.setRecordFile(pendingRecordingPath);
             core.inviteAddressWithParams(destination, params);
             showStatus("Calling " + number + "...", true);
         } catch (Exception e) {
@@ -428,20 +437,10 @@ public class MainActivity extends Activity {
                 .setNegativeButton("Cancel", (d, w) -> d.dismiss())
                 .setPositiveButton("Start", (d, w) -> {
                     try {
-                        java.io.File dir = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC), "AamarIP");
-                        if (!dir.exists() && !dir.mkdirs()) {
-                            showStatus("Could not create recording folder.", false);
+                        if (pendingRecordingPath == null) {
+                            showStatus("Recording path is unavailable. Start a new call and try again.", false);
                             return;
                         }
-                        String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date());
-                        String path = new java.io.File(dir, "AamarIP_" + stamp + ".wav").getAbsolutePath();
-                        CallParams params = core.createCallParams(call);
-                        if (params == null) {
-                            showStatus("Could not prepare recording.", false);
-                            return;
-                        }
-                        params.setRecordFile(path);
-                        call.setParams(params);
                         call.startRecording();
                         callRecording = true;
                         recordButton.setText("Stop Recording");
