@@ -17,6 +17,9 @@ public class MainActivity extends Activity {
     private EditText username, password, server, target;
     private TextView status, log;
     private Core core;
+    private Call activeCall;
+    private boolean callRecording = false;
+    private Button recordButton;
     private ProxyConfig proxyConfig;
     private volatile boolean registered = false;
     private boolean speakerEnabled = false;
@@ -82,7 +85,7 @@ public class MainActivity extends Activity {
         hero.setBackground(gradient(blue, purple, 28));
         root.addView(hero);
         hero.addView(label("☎", 42, Color.WHITE, true));
-        hero.addView(label("Aamar SIP", 32, Color.WHITE, true));
+        hero.addView(label("Aamar IP", 32, Color.WHITE, true));
         hero.addView(label("Connect  •  Call  •  Talk", 15, Color.WHITE, false));
 
         LinearLayout card = column();
@@ -234,7 +237,18 @@ public class MainActivity extends Activity {
                 }
 
                 @Override public void onCallStateChanged(Core c, Call call, Call.State state, String message) {
-                    showStatus("Call " + state + ": " + message, state == Call.State.StreamsRunning);
+                    if (state == Call.State.StreamsRunning) {
+                        activeCall = call;
+                        showStatus("Call connected. Mute, speaker and recording are available.", true);
+                    } else if (state == Call.State.End || state == Call.State.Error || state == Call.State.Released) {
+                        if (callRecording) { try { call.stopRecording(); } catch (Exception ignored) {} }
+                        callRecording = false;
+                        activeCall = null;
+                        runOnUiThread(() -> { if (recordButton != null) recordButton.setText("Start Recording"); });
+                        showStatus("Call " + state + ": " + message, false);
+                    } else {
+                        showStatus("Call " + state + ": " + message, false);
+                    }
                 }
             });
 
@@ -274,7 +288,7 @@ public class MainActivity extends Activity {
         hero.setBackground(gradient(blue, purple, 26));
         root.addView(hero);
         hero.addView(label("☎", 40, Color.WHITE, true));
-        hero.addView(label("Aamar Calling", 29, Color.WHITE, true));
+        hero.addView(label("Aamar IP", 29, Color.WHITE, true));
         hero.addView(label("Your SIP account is connected", 14, Color.WHITE, false));
 
         LinearLayout account = column();
@@ -325,19 +339,29 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
         rp.topMargin = 9;
         dialCard.addView(row, rp);
-        Button mute = actionButton("Mute / Unmute");
-        Button audio = actionButton("Speaker / Earpiece");
+        Button mute = actionButton("Mute");
+        Button audio = actionButton("Loudspeaker");
+        recordButton = actionButton("Start Recording");
         row.addView(mute, new LinearLayout.LayoutParams(0, 50, 1));
         LinearLayout.LayoutParams audp = new LinearLayout.LayoutParams(0, 50, 1);
-        audp.leftMargin = 8;
+        audp.leftMargin = 6;
         row.addView(audio, audp);
+        LinearLayout.LayoutParams recp = new LinearLayout.LayoutParams(0, 50, 1);
+        recp.leftMargin = 6;
+        row.addView(recordButton, recp);
         mute.setOnClickListener(v -> {
             if (core != null) {
                 core.setMicEnabled(!core.isMicEnabled());
-                showStatus(core.isMicEnabled() ? "Microphone on." : "Microphone muted.", true);
+                boolean muted = !core.isMicEnabled();
+                mute.setText(muted ? "Unmute" : "Mute");
+                showStatus(muted ? "Microphone muted." : "Microphone on.", true);
             }
         });
-        audio.setOnClickListener(v -> toggleAudio());
+        audio.setOnClickListener(v -> {
+            toggleAudio();
+            audio.setText(speakerEnabled ? "Earpiece" : "Loudspeaker");
+        });
+        recordButton.setOnClickListener(v -> toggleRecording());
 
         status = label("●  Connected and ready", 14, Color.rgb(17, 105, 42), true);
         status.setGravity(Gravity.CENTER);
@@ -379,10 +403,58 @@ public class MainActivity extends Activity {
                 showStatus("Invalid destination number.", false);
                 return;
             }
-            core.inviteAddress(destination);
+            CallParams params = core.createCallParams(null);
+            if (params == null) {
+                showStatus("Could not prepare call settings.", false);
+                return;
+            }
+            core.inviteAddressWithParams(destination, params);
             showStatus("Calling " + number + "...", true);
         } catch (Exception e) {
             showStatus("Call error: " + e.getMessage(), false);
+        }
+    }
+
+    private void toggleRecording() {
+        Call call = activeCall;
+        if (call == null || call.getState() != Call.State.StreamsRunning) {
+            showStatus("Recording is available only after the call connects.", false);
+            return;
+        }
+        if (!callRecording) {
+            new android.app.AlertDialog.Builder(this)
+                .setTitle("Start call recording?")
+                .setMessage("Ensure recording is permitted by local law and inform the other participant. Obtain consent where required.")
+                .setNegativeButton("Cancel", (d, w) -> d.dismiss())
+                .setPositiveButton("Start", (d, w) -> {
+                    try {
+                        java.io.File dir = new java.io.File(getExternalFilesDir(android.os.Environment.DIRECTORY_MUSIC), "AamarIP");
+                        if (!dir.exists() && !dir.mkdirs()) {
+                            showStatus("Could not create recording folder.", false);
+                            return;
+                        }
+                        String stamp = new java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(new java.util.Date());
+                        String path = new java.io.File(dir, "AamarIP_" + stamp + ".wav").getAbsolutePath();
+                        CallParams params = core.createCallParams(call);
+                        if (params == null) {
+                            showStatus("Could not prepare recording.", false);
+                            return;
+                        }
+                        params.setRecordFile(path);
+                        call.setParams(params);
+                        call.startRecording();
+                        callRecording = true;
+                        recordButton.setText("Stop Recording");
+                        showStatus("Recording started. Saved in app Music/AamarIP folder.", true);
+                    } catch (Exception e) {
+                        showStatus("Recording could not start: " + e.getMessage(), false);
+                    }
+                }).show();
+        } else {
+            call.stopRecording();
+            callRecording = false;
+            if (recordButton != null) recordButton.setText("Start Recording");
+            showStatus("Recording stopped. File is saved in app Music/AamarIP folder.", true);
         }
     }
 
