@@ -25,44 +25,196 @@ public class MainActivity extends Activity {
     }
 
     private void buildUi() {
+        getWindow().setStatusBarColor(Color.rgb(0, 91, 235));
+        getWindow().setNavigationBarColor(Color.rgb(12, 35, 130));
         ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackgroundColor(Color.rgb(238, 242, 255));
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(28, 24, 28, 24);
+        root.setPadding(22, 24, 22, 24);
         scroll.addView(root);
         setContentView(scroll);
 
-        TextView title = new TextView(this); title.setText("Aamar SIP Test"); title.setTextSize(25); title.setPadding(0,0,0,12); root.addView(title);
-        status = new TextView(this); status.setText("Not connected"); status.setTextSize(16); root.addView(status);
-        proxy = field(root, "Outbound Proxy IP", "103.101.197.95");
-        domain = field(root, "SIP Domain / Registrar (confirm with provider)", "103.101.197.95");
-        port = field(root, "SIP Port (5060 is only a test default)", "5060");
-        username = field(root, "SIP Username / Extension", "");
-        authId = field(root, "Authentication ID (optional)", "");
-        password = field(root, "SIP Password", ""); password.setInputType(129);
-        target = field(root, "Call destination number / extension", "");
+        LinearLayout hero = new LinearLayout(this);
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(12, 24, 12, 26);
+        hero.setBackground(gradient(Color.rgb(0, 105, 245), Color.rgb(117, 35, 245), 28));
+        root.addView(hero);
+        TextView logo = text("☎", 46, Color.WHITE, true);
+        hero.addView(logo);
+        hero.addView(text("Aamar SIP", 34, Color.WHITE, true));
+        hero.addView(text("Connect  •  Call  •  Talk", 17, Color.WHITE, false));
 
-        Button connect = button(root, "Connect / Register"); connect.setOnClickListener(v -> register());
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setPadding(20, 24, 20, 22);
+        card.setBackground(shape(Color.WHITE, Color.rgb(220, 226, 250), 26));
+        card.setElevation(8);
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-1, -2);
+        cp.topMargin = 18;
+        root.addView(card, cp);
+
+        TextView heading = text("Login to Your SIP Account", 23, Color.rgb(8, 29, 112), true);
+        heading.setGravity(Gravity.CENTER);
+        card.addView(heading);
+        TextView sub = text("Enter your SIP details to continue", 14, Color.rgb(91, 105, 155), false);
+        sub.setGravity(Gravity.CENTER);
+        card.addView(sub);
+
+        username = loginField(card, "SIP Username", "Enter SIP username", false);
+        password = loginField(card, "SIP Password", "Enter SIP password", true);
+        server = loginField(card, "SIP Server", "Enter SIP server address", false);
+        server.setText("103.101.197.95");
+
+        CheckBox remember = new CheckBox(this);
+        remember.setText("Remember username");
+        remember.setTextColor(Color.rgb(8, 29, 112));
+        card.addView(remember);
+        String saved = getSharedPreferences("sip_login", MODE_PRIVATE).getString("username", "");
+        username.setText(saved);
+        remember.setChecked(!saved.isEmpty());
+
+        Button login = new Button(this);
+        login.setText("➜   Login / Register");
+        login.setTextColor(Color.WHITE);
+        login.setTextSize(18);
+        login.setAllCaps(false);
+        login.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        login.setBackground(gradient(Color.rgb(0, 111, 245), Color.rgb(153, 20, 242), 24));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(-1, 58);
+        bp.topMargin = 14;
+        card.addView(login, bp);
+
+        status = text("●  Ready to Connect\n    SIP over UDP", 16, Color.rgb(17, 105, 42), true);
+        status.setGravity(Gravity.CENTER);
+        status.setPadding(10, 14, 10, 14);
+        status.setBackground(shape(Color.rgb(224, 248, 228), Color.rgb(151, 224, 160), 18));
+        LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
+        stp.topMargin = 16;
+        card.addView(status, stp);
+
+        TextView features = text("☎  HD Call       ◆  Secure       ⚡  Fast       ◎  Global", 13, Color.rgb(8, 29, 112), true);
+        features.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(-1, -2);
+        fp.topMargin = 22;
+        root.addView(features, fp);
+
+        callPanel = text("CALLING CONTROLS", 18, Color.rgb(8, 29, 112), true);
+        callPanel.setPadding(0, 24, 0, 8);
+        root.addView(callPanel);
+        callPanel.setVisibility(View.GONE);
+        target = field(root, "Call destination number / extension", "");
         Button call = button(root, "Call"); call.setOnClickListener(v -> placeCall());
         Button hang = button(root, "Hang up"); hang.setOnClickListener(v -> { if (core != null) core.terminateAllCalls(); });
         Button mute = button(root, "Mute / Unmute"); mute.setOnClickListener(v -> { if (core != null) core.setMicEnabled(!core.isMicEnabled()); });
         Button audio = button(root, "Speaker / Earpiece"); audio.setOnClickListener(v -> toggleAudio());
-        log = new TextView(this); log.setText("Ready.\n"); log.setTextSize(12); root.addView(log);
-        TextView note = new TextView(this);
-        note.setText("\nKeep this app open for the first incoming-call test. Background calling is not included yet. Never share your SIP password.");
-        root.addView(note);
+        target.setVisibility(View.GONE); call.setVisibility(View.GONE); hang.setVisibility(View.GONE);
+        mute.setVisibility(View.GONE); audio.setVisibility(View.GONE);
+        root.setTag(new View[]{target, call, hang, mute, audio});
+
+        log = text("", 12, Color.DKGRAY, false);
+        root.addView(log);
+        TextView footer = text("Aamar SIP  •  Secure VoIP", 12, Color.GRAY, false);
+        footer.setGravity(Gravity.CENTER);
+        root.addView(footer);
+
+        proxy = hiddenField(root, "103.101.197.95");
+        domain = hiddenField(root, "103.101.197.95");
+        port = hiddenField(root, "5060");
+        authId = hiddenField(root, "");
+
+        login.setOnClickListener(v -> {
+            String host = server.getText().toString().trim();
+            if (host.isEmpty()) { say("Enter SIP server address."); return; }
+            if (remember.isChecked()) getSharedPreferences("sip_login", MODE_PRIVATE).edit()
+                    .putString("username", username.getText().toString().trim()).apply();
+            else getSharedPreferences("sip_login", MODE_PRIVATE).edit().remove("username").apply();
+            proxy.setText(host);
+            domain.setText(host);
+            port.setText("5060");
+            register();
+        });
     }
 
-    private EditText field(LinearLayout root, String label, String value) {
-        TextView t = new TextView(this); t.setText(label); t.setPadding(0, 14, 0, 3); root.addView(t);
-        EditText e = new EditText(this); e.setSingleLine(true); e.setText(value);
-        root.addView(e, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    private GradientDrawable shape(int color, int stroke, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(radius);
+        if (stroke != 0) d.setStroke(2, stroke);
+        return d;
+    }
+
+    private GradientDrawable gradient(int start, int end, int radius) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{start, end});
+        d.setCornerRadius(radius);
+        return d;
+    }
+
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        return t;
+    }
+
+    private EditText loginField(LinearLayout parent, String label, String hint, boolean secret) {
+        TextView l = text(label, 15, Color.rgb(0, 75, 210), true);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
+        lp.topMargin = 10;
+        parent.addView(l, lp);
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setTextSize(16);
+        e.setHint(hint);
+        e.setPadding(16, 10, 16, 10);
+        e.setBackground(shape(Color.rgb(244, 247, 255), Color.rgb(203, 213, 239), 16));
+        if (secret) e.setInputType(129);
+        LinearLayout.LayoutParams ep = new LinearLayout.LayoutParams(-1, 54);
+        ep.topMargin = 5;
+        parent.addView(e, ep);
         return e;
     }
-    private Button button(LinearLayout root, String text) {
-        Button b = new Button(this); b.setText(text); root.addView(b); return b;
+
+    private EditText hiddenField(LinearLayout parent, String value) {
+        EditText e = new EditText(this);
+        e.setText(value);
+        e.setVisibility(View.GONE);
+        parent.addView(e);
+        return e;
     }
-    private void say(String s) { runOnUiThread(() -> { status.setText(s); log.append(s + "\n"); }); }
+
+    private EditText field(LinearLayout parent, String label, String hint) {
+        TextView t = text(label, 14, Color.rgb(8, 29, 112), true);
+        parent.addView(t);
+        EditText e = new EditText(this);
+        e.setSingleLine(true);
+        e.setHint(hint);
+        parent.addView(e);
+        return e;
+    }
+
+    private Button button(LinearLayout parent, String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        parent.addView(b);
+        return b;
+    }
+
+    private void say(String s) {
+        runOnUiThread(() -> {
+            if (status != null) status.setText("●  " + s + "\n    SIP over UDP");
+            if (log != null) log.append(s + "\n");
+            if (registered && callPanel != null) {
+                callPanel.setVisibility(View.VISIBLE);
+                View[] controls = (View[]) callPanel.getParent().getTag();
+                for (View control : controls) control.setVisibility(View.VISIBLE);
+            }
+        });
+    }
 
     private void register() {
         try {
