@@ -10,6 +10,17 @@ android {
         versionCode = 1
         versionName = "1.0"
     }
+
+    // Build a separate, smaller APK for each supported phone CPU.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a")
+            isUniversalApk = false
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
