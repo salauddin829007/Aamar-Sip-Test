@@ -60,15 +60,59 @@ public class MainActivity extends Activity {
     private final int blue = Color.rgb(0, 105, 245);
     private final int purple = Color.rgb(117, 35, 245);
     private final int page = Color.rgb(239, 243, 255);
-    private final int bgDark = Color.rgb(8, 13, 38);
-    private final int surface = Color.rgb(20, 28, 70);
-    private final int muted = Color.rgb(150, 160, 200);
-    private final int accentLight = Color.rgb(150, 120, 255);
+    // Dashboard colours follow the phone's light / dark setting (see applyTheme)
+    private boolean darkTheme = true;
+    private int bgDark = Color.rgb(8, 13, 38);
+    private int surface = Color.rgb(20, 28, 70);
+    private int muted = Color.rgb(150, 160, 200);
+    private int accentLight = Color.rgb(150, 120, 255);
+    private int ink = Color.WHITE;
+    private int bad = Color.rgb(255, 120, 130);
+    private int good = Color.rgb(90, 220, 130);
+    private String lastPanelText = "Call in progress";
+
+    private void applyTheme() {
+        darkTheme = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        if (darkTheme) {
+            bgDark = Color.rgb(8, 13, 38); surface = Color.rgb(20, 28, 70); muted = Color.rgb(150, 160, 200);
+            accentLight = Color.rgb(150, 120, 255); ink = Color.WHITE;
+            bad = Color.rgb(255, 120, 130); good = Color.rgb(90, 220, 130);
+        } else {
+            bgDark = Color.rgb(239, 243, 255); surface = Color.rgb(221, 228, 249); muted = Color.rgb(88, 98, 140);
+            accentLight = Color.rgb(0, 105, 245); ink = navy;
+            bad = Color.rgb(200, 40, 60); good = Color.rgb(17, 130, 60);
+        }
+    }
+
+    private void setSystemBars(int color, boolean lightIcons) {
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        int flags = lightIcons ? (View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR) : 0;
+        getWindow().getDecorView().setSystemUiVisibility(flags);
+    }
+
+    @Override public void onConfigurationChanged(android.content.res.Configuration cfg) {
+        super.onConfigurationChanged(cfg);
+        applyTheme();
+        if (!dashboardShown) return;
+        int tab = currentTab;
+        String typed = target == null ? "" : target.getText().toString();
+        buildCallDashboard();
+        target.setText(typed);
+        showTab(tab);
+        accountState.setText(registered ? "●  Online" : "●  Offline");
+        accountState.setTextColor(registered ? good : bad);
+        if (currentCall != null) {
+            updateCallPanel(true, lastPanelText);
+            if (currentCall.getState() == Call.State.IncomingReceived) answerButton.setVisibility(View.VISIBLE);
+            if (callRecording) recordButton.setText("Stop Recording");
+        }
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(navy);
-        getWindow().setNavigationBarColor(Color.rgb(12, 35, 130));
+        applyTheme();
         buildLoginUi();
         if (!username.getText().toString().isEmpty() && !password.getText().toString().isEmpty()
                 && !server.getText().toString().isEmpty() && !port.getText().toString().isEmpty()) {
@@ -123,6 +167,68 @@ public class MainActivity extends Activity {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    // ---------- Several accounts on one phone ----------
+
+    private java.util.List<String[]> loadAccounts() {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (String item : getSharedPreferences("accounts", MODE_PRIVATE).getStringSet("items", new java.util.HashSet<String>())) {
+            String[] p = item.split("\u0001", 4);
+            if (p.length == 4) out.add(p);
+        }
+        java.util.Collections.sort(out, (x, y) -> x[0].compareTo(y[0]));
+        return out;
+    }
+
+    private void writeAccounts(java.util.List<String[]> list) {
+        java.util.Set<String> set = new java.util.HashSet<>();
+        for (String[] a : list) set.add(String.join("\u0001", a));
+        getSharedPreferences("accounts", MODE_PRIVATE).edit().putStringSet("items", set).apply();
+    }
+
+    private void removeAccount(String user, String host) {
+        java.util.List<String[]> keep = new java.util.ArrayList<>();
+        for (String[] a : loadAccounts()) if (!(a[0].equals(user) && a[1].equals(host))) keep.add(a);
+        writeAccounts(keep);
+    }
+
+    private void saveAccount(String user, String host, int portNum, String enc) {
+        removeAccount(user, host);
+        java.util.List<String[]> all = loadAccounts();
+        all.add(new String[]{user, host, String.valueOf(portNum), enc});
+        writeAccounts(all);
+    }
+
+    private void showAccountMenu() {
+        final java.util.List<String[]> list = loadAccounts();
+        String[] names = new String[list.size() + 1];
+        for (int i = 0; i < list.size(); i++) names[i] = list.get(i)[0] + "  •  " + list.get(i)[1];
+        names[list.size()] = "+  Add another account";
+        new android.app.AlertDialog.Builder(this)
+            .setTitle("Accounts")
+            .setItems(names, (d, w) -> {
+                if (w == list.size()) {
+                    disconnectAndShowLogin("Enter the new account's username and password.");
+                    username.setText("");
+                    password.setText("");
+                    username.requestFocus();
+                } else {
+                    String[] a = list.get(w);
+                    String pw = decryptPassword(a[3]);
+                    disconnectAndShowLogin("Switching to " + a[0] + "...");
+                    username.setText(a[0]); server.setText(a[1]); port.setText(a[2]);
+                    if (pw == null) { password.setText(""); setStatus("Enter the password for " + a[0] + " again.", ERR); return; }
+                    password.setText(pw);
+                    loginButton.performClick();
+                }
+            })
+            .setNeutralButton("Remove this account", (d, w) -> {
+                removeAccount(sipUsername, sipDomain);
+                showStatus("Removed " + sipUsername + " from saved accounts.", true);
+            })
+            .setNegativeButton("Cancel", null)
+            .show();
     }
 
     private int dp(int v) {
@@ -201,7 +307,7 @@ public class MainActivity extends Activity {
         dashboardShown = false;
         cancelRegTimeout();
         callPanel = null; callPanelText = null; bookList = null; logsList = null; favList = null; suggestBox = null;
-        getWindow().setNavigationBarColor(Color.rgb(12, 35, 130));
+        setSystemBars(navy, false);
         LinearLayout root = screen("☎", "Aamar IP", "Connect  •  Call  •  Talk");
 
         LinearLayout card = column();
@@ -251,6 +357,28 @@ public class MainActivity extends Activity {
         remember.setChecked(!savedUser.isEmpty());
         String savedPass = decryptPassword(prefs.getString("pass", null));
         if (savedPass != null) password.setText(savedPass);
+
+        java.util.List<String[]> saved = loadAccounts();
+        if (!saved.isEmpty()) {
+            LinearLayout box = column();
+            box.addView(label("Saved accounts", 14, navy, true));
+            for (String[] a : saved) {
+                Button b = actionButton(a[0] + "  •  " + a[1]);
+                b.setOnClickListener(v -> {
+                    username.setText(a[0]); server.setText(a[1]); port.setText(a[2]);
+                    String pw = decryptPassword(a[3]);
+                    if (pw == null) { password.setText(""); setStatus("Enter the password for " + a[0] + " again.", ERR); return; }
+                    password.setText(pw);
+                    loginButton.performClick();
+                });
+                LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-1, dp(46));
+                bl.topMargin = dp(6);
+                box.addView(b, bl);
+            }
+            LinearLayout.LayoutParams boxp = new LinearLayout.LayoutParams(-1, -2);
+            boxp.topMargin = dp(12);
+            card.addView(box, 2, boxp);
+        }
 
         Button login = primaryButton("Connect Account");
         loginButton = login;
@@ -302,7 +430,7 @@ public class MainActivity extends Activity {
             if (remember.isChecked()) {
                 ed.putString("username", user).putString("server", host).putString("port", String.valueOf(portNum));
                 String enc = encryptPassword(pass);
-                if (enc != null) ed.putString("pass", enc); else ed.remove("pass");
+                if (enc != null) { ed.putString("pass", enc); saveAccount(user, host, portNum, enc); } else ed.remove("pass");
             } else {
                 ed.remove("username").remove("server").remove("port").remove("pass");
             }
@@ -369,6 +497,10 @@ public class MainActivity extends Activity {
         return b;
     }
 
+    private final Runnable hideStatus = () -> {
+        if (status != null && dashboardShown) status.setVisibility(View.GONE);
+    };
+
     private void setStatus(String message, int kind) {
         runOnUiThread(() -> {
             if (status != null) {
@@ -384,6 +516,11 @@ public class MainActivity extends Activity {
                 status.setText(mark + message);
                 status.setTextColor(fg);
                 status.setBackground(rounded(bg, stroke, 16));
+                if (dashboardShown) {
+                    status.setVisibility(View.VISIBLE);
+                    handler.removeCallbacks(hideStatus);
+                    handler.postDelayed(hideStatus, 6000);
+                }
             }
             if (log != null) {
                 log.append(message + "\n");
@@ -458,8 +595,10 @@ public class MainActivity extends Activity {
                         RegistrationState state, String message) {
                     registered = state == RegistrationState.Ok;
                     runOnUiThread(() -> {
-                        if (accountState != null) accountState.setText(sipUsername
-                                + (state == RegistrationState.Ok ? "  •  connected" : "  •  not connected"));
+                        if (accountState == null || state == RegistrationState.Progress) return;
+                        boolean on = state == RegistrationState.Ok;
+                        accountState.setText(on ? "●  Online" : "●  Offline");
+                        accountState.setTextColor(on ? good : bad);
                     });
                     if (state == RegistrationState.Ok) {
                         cancelRegTimeout();
@@ -467,9 +606,8 @@ public class MainActivity extends Activity {
                             if (!dashboardShown) {
                                 dashboardShown = true;
                                 buildCallDashboard();
-                                showStatus("SIP account connected successfully.", true);
                             } else {
-                                showStatus("SIP registration refreshed.", true);
+                                // already connected: nothing to show
                             }
                         });
                     } else if (state == RegistrationState.Progress) {
@@ -545,7 +683,7 @@ public class MainActivity extends Activity {
     // ---------- Dashboard (Logs / Dialpad / Book / Favorites) ----------
 
     private void buildCallDashboard() {
-        getWindow().setNavigationBarColor(bgDark);
+        setSystemBars(bgDark, !darkTheme);
         log = null;
         LinearLayout root = column();
         root.setBackgroundColor(bgDark);
@@ -558,35 +696,38 @@ public class MainActivity extends Activity {
         top.setPadding(dp(18), dp(12), dp(14), dp(8));
         root.addView(top, new LinearLayout.LayoutParams(-1, -2));
         LinearLayout who = column();
-        who.addView(label("Aamar IP", 20, Color.WHITE, true));
-        accountState = label(sipUsername + "  •  connected", 12, muted, false);
-        who.addView(accountState);
+        who.addView(label("Aamar IP", 20, ink, true));
+        who.addView(label(sipUsername + "  •  tap to switch ▾", 12, muted, false));
+        accountState = label("●  Online", 13, good, true);
+        accountState.setPadding(0, 0, dp(12), 0);
         top.addView(who, new LinearLayout.LayoutParams(0, -2, 1));
+        who.setOnClickListener(v -> showAccountMenu());
         Button out = new Button(this);
         out.setText("Log out");
         out.setAllCaps(false);
         out.setTextSize(13);
-        out.setTextColor(Color.WHITE);
+        out.setTextColor(ink);
         out.setMinWidth(0);
         out.setMinimumWidth(0);
         out.setMinHeight(0);
         out.setMinimumHeight(0);
         out.setPadding(dp(16), 0, dp(16), 0);
-        out.setBackground(rounded(surface, Color.rgb(70, 80, 150), 19));
+        out.setBackground(rounded(surface, darkTheme ? Color.rgb(70, 80, 150) : Color.rgb(190, 200, 235), 19));
+        top.addView(accountState, new LinearLayout.LayoutParams(-2, -2));
         top.addView(out, new LinearLayout.LayoutParams(-2, dp(38)));
         out.setOnClickListener(v -> {
             getSharedPreferences("sip_login", MODE_PRIVATE).edit().remove("pass").apply();   // Log out forgets the password
             disconnectAndShowLogin("Logged out. Sign in to connect again.");
         });
 
-        status = label("●  Connected and ready", 12, Color.WHITE, false);
+        status = label("●  Connected and ready", 12, ink, false);
         status.setPadding(dp(12), dp(8), dp(12), dp(8));
         LinearLayout.LayoutParams stp = new LinearLayout.LayoutParams(-1, -2);
         stp.leftMargin = dp(16);
         stp.rightMargin = dp(16);
         stp.bottomMargin = dp(6);
+        status.setVisibility(View.GONE);   // shown only briefly when something happens
         root.addView(status, stp);
-        setStatus("Connected and ready", OK);
 
         // In-call panel (only visible while a call is active)
         callPanel = column();
@@ -660,13 +801,13 @@ public class MainActivity extends Activity {
         bookHead.setOrientation(LinearLayout.HORIZONTAL);
         bookHead.setGravity(Gravity.CENTER_VERTICAL);
         bookHead.setPadding(dp(18), dp(4), dp(18), dp(8));
-        bookHead.addView(label("Book", 22, Color.WHITE, true), new LinearLayout.LayoutParams(-2, -2));
+        bookHead.addView(label("Book", 22, ink, true), new LinearLayout.LayoutParams(-2, -2));
         bookSearch = new EditText(this);
         bookSearch.setSingleLine(true);
         bookSearch.setTextSize(14);
         bookSearch.setHint("Search contacts");
         bookSearch.setHintTextColor(muted);
-        bookSearch.setTextColor(Color.WHITE);
+        bookSearch.setTextColor(ink);
         bookSearch.setPadding(dp(14), 0, dp(14), 0);
         bookSearch.setBackground(rounded(surface, 0, 20));
         LinearLayout.LayoutParams bsp = new LinearLayout.LayoutParams(0, dp(42), 1);
@@ -757,7 +898,7 @@ public class MainActivity extends Activity {
         target.setSingleLine(true);
         target.setTextSize(30);
         target.setGravity(Gravity.CENTER);
-        target.setTextColor(Color.WHITE);
+        target.setTextColor(ink);
         android.text.SpannableString hint = new android.text.SpannableString("Enter number");
         hint.setSpan(new android.text.style.RelativeSizeSpan(0.6f), 0, hint.length(), 0);
         target.setHint(hint);
@@ -797,23 +938,6 @@ public class MainActivity extends Activity {
         acp.topMargin = dp(10);
         col.addView(actions, acp);
 
-        Button paste = circleButton("Paste", false, 60);
-        paste.setTextSize(12);
-        paste.setOnClickListener(v -> {
-            try {
-                ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                ClipData d = cm == null ? null : cm.getPrimaryClip();
-                if (d == null || d.getItemCount() == 0 || d.getItemAt(0).getText() == null) {
-                    showStatus("Nothing to paste.", false);
-                    return;
-                }
-                String clean = d.getItemAt(0).getText().toString().replaceAll("[^0-9+*#]", "");
-                target.setText(clean);
-                target.setSelection(target.length());
-            } catch (Exception e) {
-                showStatus("Could not paste: " + e.getMessage(), false);
-            }
-        });
         Button call = circleButton("☎\uFE0E", true, 72);
         call.setTextSize(26);
         call.setOnClickListener(v -> placeCall());
@@ -824,7 +948,7 @@ public class MainActivity extends Activity {
             if (e.length() > 0) e.delete(e.length() - 1, e.length());
         });
         back.setOnLongClickListener(v -> { target.setText(""); return true; });
-        actions.addView(centered(paste, 60), new LinearLayout.LayoutParams(0, -1, 1));
+        actions.addView(new View(this), new LinearLayout.LayoutParams(0, -1, 1));   // keeps the call button centred
         actions.addView(centered(call, 72), new LinearLayout.LayoutParams(0, -1, 1));
         actions.addView(centered(back, 60), new LinearLayout.LayoutParams(0, -1, 1));
         return scroll;
@@ -840,7 +964,7 @@ public class MainActivity extends Activity {
         Button b = new Button(this);
         b.setText(text);
         b.setAllCaps(false);
-        b.setTextColor(Color.WHITE);
+        b.setTextColor(primary ? Color.WHITE : ink);
         b.setMinWidth(0);
         b.setMinimumWidth(0);
         b.setMinHeight(0);
@@ -863,7 +987,7 @@ public class MainActivity extends Activity {
         circle.setColor(surface);
         k.setBackground(circle);
         k.setClickable(true);
-        TextView d = label(digit, 28, Color.WHITE, false);
+        TextView d = label(digit, 28, ink, false);
         d.setIncludeFontPadding(false);
         k.addView(d, new LinearLayout.LayoutParams(-2, -2));
         if (!letters.isEmpty()) {
@@ -949,7 +1073,7 @@ public class MainActivity extends Activity {
         avatar.setBackground(oval);
         row.addView(avatar, new LinearLayout.LayoutParams(dp(44), dp(44)));
         LinearLayout info = column();
-        info.addView(label(shown, 15, Color.WHITE, true));
+        info.addView(label(shown, 15, ink, true));
         info.addView(label(number == null ? "" : number, 12, muted, false));
         LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(0, -2, 1);
         ip.leftMargin = dp(12);
@@ -1040,7 +1164,7 @@ public class MainActivity extends Activity {
             final String num = number;
             LinearLayout row = column();
             row.setPadding(0, dp(9), 0, dp(9));
-            row.addView(label(name != null ? name : (num.isEmpty() ? "Unknown" : num), 15, missed ? Color.rgb(255, 120, 130) : Color.WHITE, true));
+            row.addView(label(name != null ? name : (num.isEmpty() ? "Unknown" : num), 15, missed ? bad : ink, true));
             row.addView(label(detail, 12, muted, false));
             row.setOnClickListener(v -> {
                 target.setText(num);
@@ -1104,6 +1228,7 @@ public class MainActivity extends Activity {
     private void updateCallPanel(boolean show, String text) {
         runOnUiThread(() -> {
             if (callPanel != null) callPanel.setVisibility(show ? View.VISIBLE : View.GONE);
+            if (text != null) lastPanelText = text;
             if (text != null && callPanelText != null) callPanelText.setText(text);
             if (!show) {
                 if (recordButton != null) recordButton.setText("Start Recording");
