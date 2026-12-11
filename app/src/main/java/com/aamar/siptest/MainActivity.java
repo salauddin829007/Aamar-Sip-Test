@@ -2,16 +2,21 @@ package com.aamar.siptest;
 
 import android.Manifest;
 import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
+import android.view.View;
 import android.view.ViewGroup;
+import android.view.Gravity;
 import android.widget.*;
 
 import org.linphone.core.*;
 
 public class MainActivity extends Activity {
-    private EditText proxy, domain, port, username, authId, password, target;
-    private TextView status, log;
+    private EditText proxy, domain, port, username, authId, password, target, server;
+    private TextView status, log, callPanel;
     private Core core;
     private ProxyConfig proxyConfig;
     private boolean registered = false;
