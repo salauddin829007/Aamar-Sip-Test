@@ -20,7 +20,7 @@ public class MainActivity extends Activity {
     private ProxyConfig proxyConfig;
     private volatile boolean registered = false;
     private boolean speakerEnabled = false;
-    private String sipDomain = "103.101.197.95";
+    private String sipDomain = "";
     private String sipUsername = "";
 
     private final int navy = Color.rgb(13, 27, 82);
@@ -105,7 +105,7 @@ public class MainActivity extends Activity {
         username = loginField(card, "SIP Username", "Enter SIP username", false);
         password = loginField(card, "SIP Password", "Enter SIP password", true);
         server = loginField(card, "SIP Server / Domain", "Enter SIP server", false);
-        server.setText("103.101.197.95");
+        server.setText("");
 
         CheckBox remember = new CheckBox(this);
         remember.setText("Remember username on this phone");
