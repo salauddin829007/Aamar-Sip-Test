@@ -215,7 +215,7 @@ public class MainActivity extends Activity {
             if (log != null) log.append(s + "\n");
             if (registered && callPanel != null) {
                 callPanel.setVisibility(View.VISIBLE);
-                View[] controls = (View[]) callPanel.getParent().getTag();
+                View[] controls = (View[]) ((ViewGroup) callPanel.getParent()).getTag();
                 for (View control : controls) control.setVisibility(View.VISIBLE);
             }
         });
