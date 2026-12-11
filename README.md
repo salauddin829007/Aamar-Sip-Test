@@ -14,4 +14,4 @@ Standalone Android SIP test app. This repository is separate from Aamar-App.
 - Login succeeds only after the SIP server accepts the registration; there is no demo or fake login.
 
 ## Build
-GitHub Actions builds a debug APK on push to `main` or when manually started. Download the `aamar-sip-test-debug` artifact from the workflow run.
+GitHub Actions builds a debug APK on push to `main` or when manually started. Download the `aamar-sip-test-abi-apks` artifact from the workflow run.
