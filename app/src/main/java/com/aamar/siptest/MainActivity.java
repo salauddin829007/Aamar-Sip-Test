@@ -43,7 +43,8 @@ public class MainActivity extends Activity {
     private String pendingRecordingPath = null;
     private Button recordButton;
     private LinearLayout callPanel, logsList, bookList, favList, suggestBox;
-    private TextView callPanelText, addFab;
+    private TextView callPanelText, addFab, callAvatar, callNameText, callNumberText;
+    private String callPeerName = "", callPeerNumber = "";
     private FrameLayout pages;
     private View[] pageViews;
     private TextView[] navItems;
@@ -316,7 +317,7 @@ public class MainActivity extends Activity {
         card.setElevation(dp(3));
         root.addView(card, new LinearLayout.LayoutParams(-1, -2));
 
-        TextView heading = label("Sign in to Aamar IP", 22, navy, true);
+        TextView heading = label("Register new account", 22, navy, true);
         heading.setGravity(Gravity.CENTER);
         card.addView(heading, new LinearLayout.LayoutParams(-1, -2));
         TextView sub = label("Enter your own SIP account details", 14, Color.DKGRAY, false);
@@ -625,31 +626,40 @@ public class MainActivity extends Activity {
                         return;
                     }
                     boolean over = state == Call.State.End || state == Call.State.Error || state == Call.State.Released;
-                    if (!over) currentCall = call;
+                    if (!over) {
+                        currentCall = call;
+                        callPeerName = peerLabel(call);
+                        callPeerNumber = call.getRemoteAddress().getUsername();
+                    }
                     boolean ringing = state == Call.State.IncomingReceived || state == Call.State.IncomingEarlyMedia;
                     runOnUiThread(() -> {
                         if (answerButton != null) answerButton.setVisibility(ringing ? View.VISIBLE : View.GONE);
                     });
                     if (ringing) {
-                        String from = call.getRemoteAddress().getUsername();
-                        String name = nameFor(from);
-                        updateCallPanel(true, "Incoming call: " + (name != null ? name : from));
-                        setStatus("Incoming call", INFO);
+                        updateCallPanel(true, "Incoming call");
                     } else if (state == Call.State.StreamsRunning) {
                         activeCall = call;
-                        updateCallPanel(true, "On call");
-                        showStatus("Call connected. Mute, speaker and recording are available.", true);
+                        activeName = peerLabel(call);
+                        handler.removeCallbacks(callTimer);
+                        callTimer.run();
                     } else if (state == Call.State.End || state == Call.State.Error || state == Call.State.Released) {
                         if (callRecording) { try { call.stopRecording(); } catch (Exception ignored) {} }
                         callRecording = false;
                         activeCall = null;
                         currentCall = null;
                         pendingRecordingPath = null;
+                        handler.removeCallbacks(callTimer);
                         updateCallPanel(false, null);
-                        showStatus("Call " + state + ": " + message, false);
+                        if (state == Call.State.Error) showStatus("Call failed: " + message, false);
+                        else if (state == Call.State.End) showStatus("Call ended", true);
                     } else {
-                        updateCallPanel(true, "Calling...  (" + state + ")");
-                        setStatus("Call " + state + ": " + message, INFO);
+                        if (state == Call.State.OutgoingRinging || state == Call.State.OutgoingEarlyMedia) {
+                            updateCallPanel(true, "Ringing ...");
+                        } else if (state == Call.State.OutgoingInit || state == Call.State.OutgoingProgress) {
+                            updateCallPanel(true, "Calling ...");
+                        } else {
+                            updateCallPanel(true, "Connecting ...");
+                        }
                     }
                 }
             });
@@ -687,7 +697,9 @@ public class MainActivity extends Activity {
         log = null;
         LinearLayout root = column();
         root.setBackgroundColor(bgDark);
-        setContentView(root);
+        FrameLayout frame = new FrameLayout(this);
+        frame.addView(root, new FrameLayout.LayoutParams(-1, -1));
+        setContentView(frame);
 
         // Top bar
         LinearLayout top = new LinearLayout(this);
@@ -729,53 +741,78 @@ public class MainActivity extends Activity {
         status.setVisibility(View.GONE);   // shown only briefly when something happens
         root.addView(status, stp);
 
-        // In-call panel (only visible while a call is active)
+        // Full-screen call page (only visible while a call is active)
         callPanel = column();
-        callPanel.setPadding(dp(14), dp(12), dp(14), dp(12));
-        callPanel.setBackground(gradient(blue, purple, 18));
+        callPanel.setGravity(Gravity.CENTER_HORIZONTAL);
+        callPanel.setPadding(dp(24), dp(72), dp(24), dp(36));
+        callPanel.setBackground(gradient(blue, purple, 0));
+        callPanel.setClickable(true);   // taps must not reach the dialpad underneath
         callPanel.setVisibility(View.GONE);
-        LinearLayout.LayoutParams cpp = new LinearLayout.LayoutParams(-1, -2);
-        cpp.leftMargin = dp(16);
-        cpp.rightMargin = dp(16);
-        cpp.bottomMargin = dp(6);
-        root.addView(callPanel, cpp);
-        callPanelText = label("Call in progress", 15, Color.WHITE, true);
-        callPanel.addView(callPanelText);
+        frame.addView(callPanel, new FrameLayout.LayoutParams(-1, -1));
+
+        callAvatar = label("?", 44, Color.WHITE, true);
+        callAvatar.setGravity(Gravity.CENTER);
+        GradientDrawable av = new GradientDrawable();
+        av.setShape(GradientDrawable.OVAL);
+        av.setColor(Color.argb(70, 255, 255, 255));
+        callAvatar.setBackground(av);
+        callPanel.addView(callAvatar, new LinearLayout.LayoutParams(dp(120), dp(120)));
+
+        callNameText = label("", 28, Color.WHITE, true);
+        callNameText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ntp = new LinearLayout.LayoutParams(-1, -2);
+        ntp.topMargin = dp(22);
+        callPanel.addView(callNameText, ntp);
+        callNumberText = label("", 16, Color.argb(210, 255, 255, 255), false);
+        callNumberText.setGravity(Gravity.CENTER);
+        callPanel.addView(callNumberText, new LinearLayout.LayoutParams(-1, -2));
+        callPanelText = label("Call in progress", 18, Color.WHITE, true);
+        callPanelText.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams ctp = new LinearLayout.LayoutParams(-1, -2);
+        ctp.topMargin = dp(14);
+        callPanel.addView(callPanelText, ctp);
+
+        callPanel.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));   // pushes the buttons to the bottom
+
         LinearLayout callRow = new LinearLayout(this);
         callRow.setOrientation(LinearLayout.HORIZONTAL);
-        LinearLayout.LayoutParams crp = new LinearLayout.LayoutParams(-1, -2);
-        crp.topMargin = dp(8);
-        callPanel.addView(callRow, crp);
-        answerButton = actionButton("Answer");
-        answerButton.setBackground(rounded(Color.rgb(22, 168, 117), 0, 16));
-        answerButton.setTextColor(Color.WHITE);
-        answerButton.setVisibility(View.GONE);
-        answerButton.setOnClickListener(v -> answerCall());
-        LinearLayout.LayoutParams anp = new LinearLayout.LayoutParams(-1, dp(52));
-        anp.topMargin = dp(8);
-        callPanel.addView(answerButton, anp);
+        callPanel.addView(callRow, new LinearLayout.LayoutParams(-1, -2));
         Button mute = actionButton("Mute");
         Button audio = actionButton("Loudspeaker");
         recordButton = actionButton("Start Recording");
-        Button end = actionButton("End Call");
-        end.setBackground(rounded(Color.rgb(226, 62, 87), 0, 16));
-        end.setTextColor(Color.WHITE);
-        Button[] callButtons = {mute, audio, recordButton, end};
-        for (int i = 0; i < callButtons.length; i++) {
-            callButtons[i].setTextSize(12);
-            callButtons[i].setPadding(dp(4), 0, dp(4), 0);
-            callButtons[i].setMinWidth(0);
-            callButtons[i].setMinimumWidth(0);
-            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(46), 1);
-            if (i > 0) bp.leftMargin = dp(5);
-            callRow.addView(callButtons[i], bp);
+        Button[] callButtons = {mute, audio, recordButton};
+        for (int i2 = 0; i2 < callButtons.length; i2++) {
+            callButtons[i2].setTextSize(13);
+            callButtons[i2].setPadding(dp(4), 0, dp(4), 0);
+            callButtons[i2].setMinWidth(0);
+            callButtons[i2].setMinimumWidth(0);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(56), 1);
+            if (i2 > 0) bp.leftMargin = dp(8);
+            callRow.addView(callButtons[i2], bp);
         }
+
+        answerButton = actionButton("Answer");
+        answerButton.setBackground(rounded(Color.rgb(22, 168, 117), 0, 28));
+        answerButton.setTextColor(Color.WHITE);
+        answerButton.setTextSize(17);
+        answerButton.setVisibility(View.GONE);
+        answerButton.setOnClickListener(v -> answerCall());
+        LinearLayout.LayoutParams anp = new LinearLayout.LayoutParams(-1, dp(60));
+        anp.topMargin = dp(18);
+        callPanel.addView(answerButton, anp);
+
+        Button end = actionButton("End Call");
+        end.setBackground(rounded(Color.rgb(226, 62, 87), 0, 28));
+        end.setTextColor(Color.WHITE);
+        end.setTextSize(17);
+        LinearLayout.LayoutParams enp = new LinearLayout.LayoutParams(-1, dp(60));
+        enp.topMargin = dp(12);
+        callPanel.addView(end, enp);
+
         mute.setOnClickListener(v -> {
             if (core != null) {
                 core.setMicEnabled(!core.isMicEnabled());
-                boolean muted = !core.isMicEnabled();
-                mute.setText(muted ? "Unmute" : "Mute");
-                showStatus(muted ? "Microphone muted." : "Microphone on.", true);
+                mute.setText(core.isMicEnabled() ? "Mute" : "Unmute");
             }
         });
         audio.setOnClickListener(v -> {
@@ -1225,11 +1262,34 @@ public class MainActivity extends Activity {
         if (bookList != null && currentTab == 2) refreshBook();
     }
 
+    private String activeName = "";
+
+    private String peerLabel(Call call) {
+        String num = call.getRemoteAddress().getUsername();
+        String name = nameFor(num);
+        return name != null ? name : num;
+    }
+
+    private final Runnable callTimer = new Runnable() {
+        @Override public void run() {
+            if (activeCall == null) return;
+            int d = activeCall.getDuration();
+            updateCallPanel(true, String.format(java.util.Locale.US, "On call  •  %02d:%02d", d / 60, d % 60));
+            handler.postDelayed(this, 1000);
+        }
+    };
+
     private void updateCallPanel(boolean show, String text) {
         runOnUiThread(() -> {
             if (callPanel != null) callPanel.setVisibility(show ? View.VISIBLE : View.GONE);
             if (text != null) lastPanelText = text;
             if (text != null && callPanelText != null) callPanelText.setText(text);
+            if (show && callNameText != null) {
+                callNameText.setText(callPeerName);
+                callNumberText.setText(callPeerName.equals(callPeerNumber) ? "" : callPeerNumber);
+                callAvatar.setText(!callPeerName.isEmpty() && Character.isLetter(callPeerName.charAt(0))
+                        ? callPeerName.substring(0, 1).toUpperCase() : "☎\uFE0E");
+            }
             if (!show) {
                 if (recordButton != null) recordButton.setText("Start Recording");
                 if (currentTab == 0) refreshLogs();
@@ -1366,13 +1426,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (registered) {
-            new android.app.AlertDialog.Builder(this)
-                .setTitle("Stay connected?")
-                .setMessage("Going back may disconnect this SIP test session.")
-                .setNegativeButton("Stay", (d, w) -> d.dismiss())
-                .setPositiveButton("Disconnect", (d, w) -> disconnectAndShowLogin("Disconnected. Sign in to connect again."))
-                .show();
+        if (dashboardShown) {
+            moveTaskToBack(true);   // leave the app but stay connected; Log out is the only way to sign out
         } else {
             super.onBackPressed();
         }
